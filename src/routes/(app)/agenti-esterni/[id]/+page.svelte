@@ -31,6 +31,10 @@
   let notice = '';
   let busy = false;
   let nome = '';
+  let tipo: 'esterno' | 'estero' = 'esterno';
+  let citta = '';
+  let paese = '';
+  let note = '';
   let products: Product[] = [];
   let ours = new Map<string, number>();
   let stock: Stock[] = [];
@@ -67,6 +71,10 @@
       })
     ]);
     nome = String(agente.nome || 'Agente');
+    tipo = agente.tipo === 'estero' ? 'estero' : 'esterno';
+    citta = String(agente.citta || '');
+    paese = String(agente.paese || '');
+    note = String(agente.note || '');
     products = productRows as Product[];
     ours = new Map(inventory.map((row) => [String(row.prodotto), Number(row.giacenza) || 0]));
     stock = (giacenze as Stock[]).map((row) => ({
@@ -137,6 +145,35 @@
     if (known) salePrice = String(known);
   }
 
+  async function saveDati() {
+    busy = true;
+    notice = '';
+    try {
+      await pb.collection('agenti_esterni').update(agenteId, {
+        citta: citta.trim(),
+        paese: paese.trim(),
+        note: note.trim()
+      });
+      notice = 'Scheda aggiornata.';
+    } catch (err) {
+      notice = err instanceof Error ? err.message : 'Scheda non aggiornata.';
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function removeScheda() {
+    if (!confirm(`Eliminare la scheda di ${nome}? Non è un account: sparisce solo da qui.`)) return;
+    busy = true;
+    try {
+      await pb.collection('agenti_esterni').delete(agenteId);
+      goto(tipo === 'estero' ? '/agenti-esteri' : '/agenti-esterni');
+    } catch (err) {
+      notice = err instanceof Error ? err.message : 'Scheda non eliminata.';
+      busy = false;
+    }
+  }
+
   async function savePrice(prodottoId: string) {
     busy = true;
     try {
@@ -153,7 +190,9 @@
 <svelte:head><title>{nome || 'Agente'} | ERP Spirito Alchemico</title></svelte:head>
 
 <div class="mb-4">
-  <button type="button" class="text-sm text-[#3e4654] underline" onclick={() => goto('/agenti-esterni')}>Tutti gli agenti esterni</button>
+  <button type="button" class="text-sm text-[#3e4654] underline" onclick={() => goto(tipo === 'estero' ? '/agenti-esteri' : '/agenti-esterni')}>
+    {tipo === 'estero' ? 'Tutti gli agenti esteri' : 'Tutti gli agenti esterni'}
+  </button>
 </div>
 
 {#if loading}
@@ -163,10 +202,34 @@
 {:else}
   <PageHeader
     titolo={nome}
-    sottotitolo="Senza accesso. La merce che gli spediamo esce dal magazzino nostro. Quello che rivende lui, se non manda l’ordine, si segna qui."
+    sottotitolo={tipo === 'estero'
+      ? 'Importatore estero, senza accesso. La merce che spediamo esce dal magazzino nostro.'
+      : 'Senza accesso. La merce che gli spediamo esce dal magazzino nostro. Quello che rivende lui, se non manda l’ordine, si segna qui.'}
   />
   <div class="space-y-8">
     {#if notice}<p class="rounded-2xl bg-[#FFF3CD] px-4 py-3 text-sm">{notice}</p>{/if}
+    <Card>
+      <div class="grid gap-3 sm:grid-cols-2">
+        {#if tipo === 'estero'}
+          <label class="block">
+            <span class="mb-1 block text-sm font-medium">Paese</span>
+            <input class="field w-full" bind:value={paese} />
+          </label>
+        {/if}
+        <label class="block">
+          <span class="mb-1 block text-sm font-medium">Città</span>
+          <input class="field w-full" bind:value={citta} />
+        </label>
+        <label class="block sm:col-span-2">
+          <span class="mb-1 block text-sm font-medium">Note</span>
+          <textarea class="field w-full" rows="2" bind:value={note}></textarea>
+        </label>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <Button disabled={busy} onclick={saveDati}>Salva scheda</Button>
+        <Button variant="danger" disabled={busy} onclick={removeScheda}>Elimina scheda</Button>
+      </div>
+    </Card>
     <div class="grid gap-4 sm:grid-cols-3">
       <KpiCard tone="yellow" label="Pezzi suoi" valore={String(pieces)} trend="flat" trendLabel="Non sono nel nostro magazzino" icon={Boxes} />
       <KpiCard label="Valore al suo prezzo" valore={formatEuro(value, 0)} trend="flat" trendLabel="Prezzo a cui rivende" icon={Wallet} />

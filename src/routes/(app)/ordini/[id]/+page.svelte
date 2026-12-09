@@ -47,7 +47,7 @@
   let fileTipo: 'fattura' | 'ricevuta' | 'proforma' | 'altro' = 'fattura';
   let fileNote = '';
   let filePick: FileList | null = null;
-  let agentiEsterni: { id: string; nome?: string; citta?: string }[] = [];
+  let agentiEsterni: { id: string; nome?: string; citta?: string; paese?: string; tipo?: string }[] = [];
   let loading = true;
   let busy = false;
   let notice = '';
@@ -680,14 +680,16 @@
           </dl>
           {#if isAdmin}
             <label class="mt-4 block max-w-md">
-              <span class="mb-1 block text-xs font-medium text-[#3e4654]">Agente senza accesso</span>
+              <span class="mb-1 block text-xs font-medium text-[#3e4654]">Scheda senza accesso</span>
               <select class="field w-full" value={order.agente_esterno || ''} onchange={(e) => setAgenteEsterno(e.currentTarget.value)}>
                 <option value="">Nessuno</option>
                 {#each agentiEsterni as agente (agente.id)}
-                  <option value={agente.id}>{agente.nome}{agente.citta ? ` · ${agente.citta}` : ''}</option>
+                  <option value={agente.id}>
+                    {agente.tipo === 'estero' ? 'Estero' : 'Esterno'} · {agente.nome}{[agente.paese, agente.citta].filter(Boolean).length ? ` · ${[agente.paese, agente.citta].filter(Boolean).join(', ')}` : ''}
+                  </option>
                 {/each}
               </select>
-              <span class="mt-1 block text-xs text-[#4e5968]">Non è un utente. Se rivende lui, la giacenza sta sulla sua scheda.</span>
+              <span class="mt-1 block text-xs text-[#4e5968]">Non è un utente. Esterni e importatori esteri stanno qui, senza provvigione automatica.</span>
             </label>
           {/if}
           {#if order.note}

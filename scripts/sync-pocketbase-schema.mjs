@@ -734,10 +734,28 @@ async function ensureAgentiEsterni(pb, existingByName) {
   await createBase(pb, existingByName, 'agenti_esterni', admin, [
     { name: 'nome', type: 'text', required: true },
     { name: 'citta', type: 'text', required: false },
+    { name: 'paese', type: 'text', required: false },
     { name: 'note', type: 'text', required: false },
     { name: 'attivo', type: 'bool', required: false },
+    {
+      name: 'tipo',
+      type: 'select',
+      required: false,
+      maxSelect: 1,
+      values: ['esterno', 'estero']
+    },
     { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
     { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+  ]);
+  await addMissingFields(pb, existingByName, 'agenti_esterni', [
+    { name: 'paese', type: 'text', required: false },
+    {
+      name: 'tipo',
+      type: 'select',
+      required: false,
+      maxSelect: 1,
+      values: ['esterno', 'estero']
+    }
   ]);
   await createBase(pb, existingByName, 'deposito_giacenze', admin, [
     { name: 'quantita', type: 'number', required: false },

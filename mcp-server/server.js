@@ -57,7 +57,7 @@ const INSTRUCTIONS = [
   'Per acquisire un prospect imposta stato acquisito su crm_contatti. Il connettore crea il cliente una sola volta e compila il campo cliente: ristorante e contatto diventano horeca, il distributore resta distributore. Sommelier, agente e persona di spicco diventano cliente solo se hanno una ragione sociale. Non creare il cliente a mano.',
   'La fatturazione ai clienti è sospesa. Puoi creare solo una proforma. La fattura, la ricevuta o un altro PDF si allegano all’ordine con attach_order_file. Per leggere un file già allegato, anche la proforma, usa get_order_file.',
   'Colella ha una giacenza sua. spedisci_a_colella scala il magazzino nostro e carica lui. registra_vendita_colella scala solo la sua giacenza, di solito senza fattura e senza provvigione. Il prezzo si imposta con imposta_prezzo_colella.',
-  'Un agente senza accesso, per esempio chi a Roma compra e a volte rivende senza mandare l’ordine, non è un utente. Si crea con crea_agente_esterno, senza email e senza password. spedisci_ad_agente sposta la merce dal magazzino nostro al suo. registra_vendita_agente segna quello che ha venduto lui e non crea provvigione. Se invece manda un ordine vero, crea l’ordine e metti orders.agente_esterno. Non usare create_user per questi agenti.',
+  'Chi usa il gestionale è un utente: create_user, con email e password. Chi non vuole entrare non è un utente e non va messo sotto la mail aziendale. In Italia si crea con crea_agente_esterno, solo nome, città e note. Un importatore estero si crea con crea_agente_estero, con il paese, sempre senza email e senza password. Per queste schede usa spedisci_ad_agente, registra_vendita_agente e imposta_prezzo_agente. Se arriva un ordine vero, collega orders.agente_esterno. Non creano provvigione da soli. Colella non è una di queste schede: usa gli strumenti Colella.',
   'Il costo di una bottiglia sta sul lotto, non sul prodotto. Quando l’utente incolla una fattura fornitore, leggi le righe e chiama carica_fattura_fornitore. Usa il prezzo unitario senza IVA se la fattura mostra entrambi. Abbina per SKU o per nome esatto. Se un prodotto o un prezzo non è chiaro, non inventarlo e non chiamare lo strumento: chiedi. Lo strumento non crea la spesa: l’uscita resta a parte.',
   'Una spesa senza fattura e senza scontrino è una expenses con documento nessuno. documento può essere fattura, scontrino o nessuno.',
   'Per eliminare un record passa confirm esattamente DELETE.',
@@ -256,7 +256,7 @@ const tools = [
   {
     name: 'create_user',
     description:
-      'Crea subito un utente, come la pagina Invita. Non manda email. ruolo default agente. Se ometti password ne genera una e la restituisce una sola volta. Per un agente passa provvigione_percentuale e, se serve, agente_padre.',
+      'Crea un utente che entra nel gestionale, con email e password. Solo per chi lo usa davvero. Chi non entra si crea con crea_agente_esterno o crea_agente_estero, senza mail. ruolo default agente. Se ometti password ne genera una e la restituisce una sola volta.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -440,7 +440,7 @@ const tools = [
   },
   {
     name: 'crea_agente_esterno',
-    description: 'Crea un agente gestito dall’admin, senza email e senza password. Non è un utente e non entra nel gestionale.',
+    description: 'Crea un agente in Italia che non usa il gestionale. Nessuna email e nessuna password. Non è un utente.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -450,6 +450,22 @@ const tools = [
         note: { type: 'string' }
       },
       required: ['nome'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'crea_agente_estero',
+    description: 'Crea un importatore estero, senza email e senza password. Non è un utente e non entra nel gestionale.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nome: { type: 'string' },
+        paese: { type: 'string' },
+        citta: { type: 'string' },
+        note: { type: 'string' }
+      },
+      required: ['nome', 'paese'],
       additionalProperties: false
     }
   },
@@ -984,10 +1000,28 @@ async function createExternalAgent(input) {
       nome,
       citta: input?.citta ? String(input.citta).trim() : undefined,
       note: input?.note ? String(input.note).trim() : undefined,
+      tipo: 'esterno',
       attivo: true
     })
   );
-  return { id: row.id, nome: row.nome, citta: row.citta };
+  return { id: row.id, nome: row.nome, citta: row.citta, tipo: 'esterno' };
+}
+
+async function createForeignAgent(input) {
+  const nome = String(input?.nome || '').trim();
+  const paese = String(input?.paese || '').trim();
+  if (!nome || !paese) throw new Error('Servono nome e paese.');
+  const row = await withPb(() =>
+    pb.collection('agenti_esterni').create({
+      nome,
+      paese,
+      citta: input?.citta ? String(input.citta).trim() : undefined,
+      note: input?.note ? String(input.note).trim() : undefined,
+      tipo: 'estero',
+      attivo: true
+    })
+  );
+  return { id: row.id, nome: row.nome, paese: row.paese, tipo: 'estero' };
 }
 
 async function shipExternalAgent(input) {
@@ -1258,6 +1292,7 @@ async function callTool(name, args) {
     if (name === 'imposta_prezzo_colella') return ok(await priceColella(a));
     if (name === 'carica_fattura_fornitore') return ok(await loadSupplierInvoice(a));
     if (name === 'crea_agente_esterno') return ok(await createExternalAgent(a));
+    if (name === 'crea_agente_estero') return ok(await createForeignAgent(a));
     if (name === 'spedisci_ad_agente') return ok(await shipExternalAgent(a));
     if (name === 'registra_vendita_agente') return ok(await sellExternalAgent(a));
     if (name === 'imposta_prezzo_agente') return ok(await priceExternalAgent(a));

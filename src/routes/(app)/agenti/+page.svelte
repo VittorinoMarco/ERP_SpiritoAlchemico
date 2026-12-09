@@ -250,7 +250,7 @@
 </svelte:head>
 
 <div class="space-y-5 fade-in">
-  <PageHeader titolo="Agenti e Provvigioni" sottotitolo="Performance del mese, clienti assegnati e provvigioni maturate.">
+  <PageHeader titolo="Agenti e Provvigioni" sottotitolo="Solo chi entra con email e password. Chi non usa il gestionale sta in Agenti esterni. Gli importatori stanno in Agenti esteri.">
     <Button size="sm" onclick={() => goto('/register')}>
       <UserPlus class="h-4 w-4" /> Invita agente
     </Button>
