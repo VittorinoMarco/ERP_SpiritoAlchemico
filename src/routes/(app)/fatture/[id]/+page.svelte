@@ -122,8 +122,8 @@
     }
   }
 
-  function downloadPdf() {
-    if (!invoice) return;
+  function downloadPdf(download = true): Blob | null {
+    if (!invoice) return null;
     const cliente = invoice.expand?.cliente;
     const righe = orderItems.map((item) => ({
       descrizione: `${item.expand?.prodotto?.nome ?? '—'} (${item.expand?.prodotto?.sku ?? '—'})`,
@@ -141,7 +141,7 @@
         totale_riga: invoice.totale ?? 0
       });
     }
-    generateInvoicePdf(
+    return generateInvoicePdf(
       {
         numero_fattura: invoice.numero_fattura ?? '—',
         data_emissione: formatDateShort(invoice.data_emissione),
@@ -169,8 +169,31 @@
         provincia: company?.provincia,
         partita_iva: company?.partita_iva,
         codice_fiscale: company?.codice_fiscale
-      }
+      },
+      { download }
     );
+  }
+
+  async function allegaProformaAllOrdine() {
+    if (!invoice?.ordine || converting) return;
+    converting = true;
+    payNotice = '';
+    try {
+      const blob = downloadPdf(false);
+      if (!blob) throw new Error('PDF non generato');
+      const fd = new FormData();
+      fd.append('ordine', invoice.ordine);
+      fd.append('tipo', 'proforma');
+      fd.append('nota', invoice.numero_fattura || '');
+      fd.append('file', blob, `Proforma_${invoice.numero_fattura || 'documento'}.pdf`);
+      await pb.collection('order_files').create(fd);
+      payNotice = 'Proforma allegata all’ordine. Da lì Claude e ChatGPT possono leggerla.';
+    } catch (e) {
+      console.error(e);
+      payNotice = e instanceof Error ? e.message : 'Non sono riuscito ad allegare la proforma.';
+    } finally {
+      converting = false;
+    }
   }
 
   async function convertiInFattura() {
@@ -349,14 +372,17 @@
             Scarica {isProformaDoc ? 'proforma' : 'copia gestionale'}
           </Button>
           {#if isProformaDoc && invoice.stato !== 'convertita'}
+            <p class="rounded-2xl bg-[#FFF3CD] px-3 py-3 text-sm text-[#1A1A1A]">
+              Fatturazione sospesa. Questa resta una proforma: la fattura PDF si allega all’ordine.
+            </p>
             <Button
               variant="primary"
               className="rounded-2xl w-full !bg-[#1A1A1A]"
-              disabled={converting}
-              onclick={convertiInFattura}
+              disabled={converting || !invoice.ordine}
+              onclick={allegaProformaAllOrdine}
             >
               <FileText class="h-4 w-4" />
-              {converting ? 'Conversione…' : 'Converti in fattura'}
+              {converting ? 'Allegando…' : 'Allega proforma all’ordine'}
             </Button>
           {/if}
           {#if !isProformaDoc && invoice.stato === 'emessa'}

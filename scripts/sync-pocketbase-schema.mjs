@@ -67,7 +67,14 @@ const SCHEMA = [
     fields: [
       { name: 'totale_imponibile', type: 'number', required: false },
       { name: 'iva', type: 'number', required: false },
-      { name: 'iva_percentuale', type: 'number', required: false }
+      { name: 'iva_percentuale', type: 'number', required: false },
+      {
+        name: 'stato_pagamento',
+        type: 'select',
+        required: false,
+        maxSelect: 1,
+        values: ['da_incassare', 'parziale', 'pagato']
+      }
     ]
   },
   {
@@ -447,6 +454,361 @@ async function ensureCrmCollection(pb, existingByName) {
   }
 }
 
+/** Compila solo gli ordini ancora senza stato pagamento. Una fattura già pagata diventa «pagato». */
+async function ensureOrderPayment(pb) {
+  if (DRY_RUN) return;
+  const orders = await pb.collection('orders').getFullList({ fields: 'id,stato_pagamento' });
+  const missing = orders.filter((row) => !row.stato_pagamento);
+  if (!missing.length) {
+    console.log('OK      orders.stato_pagamento');
+    return;
+  }
+  const paid = new Set();
+  try {
+    const invoices = await pb.collection('invoices').getFullList({
+      filter: 'stato = "pagata"',
+      fields: 'id,ordine,tipo,stato'
+    });
+    for (const invoice of invoices) {
+      if (invoice.ordine && invoice.tipo !== 'proforma') paid.add(invoice.ordine);
+    }
+  } catch (err) {
+    console.warn('SKIP    invoices per stato pagamento:', err?.message || err);
+  }
+  let n = 0;
+  for (const row of missing) {
+    await pb.collection('orders').update(row.id, {
+      stato_pagamento: paid.has(row.id) ? 'pagato' : 'da_incassare'
+    });
+    n += 1;
+  }
+  console.log(`UPDATE  orders.stato_pagamento: ${n}`);
+}
+
+const STAFF_RULE =
+  '@request.auth.id != "" && (@request.auth.ruolo = "admin" || @request.auth.ruolo = "magazziniere" || @request.auth.role = "admin")';
+
+async function ensureExpenseDocumento(pb, existingByName) {
+  const col = existingByName.get('expenses');
+  if (!col) {
+    console.log('SKIP    expenses: collection assente');
+    return;
+  }
+  if (fieldExists(col.fields, 'documento')) {
+    console.log('OK      expenses.documento');
+    return;
+  }
+  console.log('UPDATE  expenses: + documento');
+  if (DRY_RUN) return;
+  const updated = await pb.collections.update(col.id, {
+    fields: [
+      ...(col.fields || []),
+      newFieldPayload({
+        name: 'documento',
+        type: 'select',
+        required: false,
+        maxSelect: 1,
+        values: ['fattura', 'scontrino', 'nessuno']
+      })
+    ]
+  });
+  existingByName.set('expenses', updated);
+}
+
+async function ensureOrderFiles(pb, existingByName) {
+  const orders = existingByName.get('orders');
+  if (!orders) {
+    console.log('SKIP    order_files: orders assente');
+    return;
+  }
+  let col = existingByName.get('order_files');
+  const scalars = [
+    {
+      name: 'tipo',
+      type: 'select',
+      required: true,
+      maxSelect: 1,
+      values: ['proforma', 'fattura', 'ricevuta', 'altro']
+    },
+    { name: 'nota', type: 'text', required: false },
+    { name: 'file', type: 'file', required: true, maxSelect: 1, maxSize: 20000000, mimeTypes: [] },
+    { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+    { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+  ];
+  if (!col) {
+    console.log('CREATE collection order_files');
+    if (DRY_RUN) return;
+    col = await pb.collections.create({
+      name: 'order_files',
+      type: 'base',
+      listRule: ADMIN_RULE,
+      viewRule: ADMIN_RULE,
+      createRule: ADMIN_RULE,
+      updateRule: ADMIN_RULE,
+      deleteRule: ADMIN_RULE,
+      fields: scalars.map(newFieldPayload)
+    });
+    existingByName.set('order_files', col);
+  }
+  await ensureRelation(pb, existingByName, 'order_files', {
+    name: 'ordine',
+    type: 'relation',
+    required: true,
+    collectionId: orders.id,
+    maxSelect: 1,
+    cascadeDelete: true
+  });
+}
+
+async function ensureColella(pb, existingByName) {
+  const products = existingByName.get('products');
+  if (!products) {
+    console.log('SKIP    colella: products assente');
+    return;
+  }
+  const rules = {
+    listRule: STAFF_RULE,
+    viewRule: STAFF_RULE,
+    createRule: STAFF_RULE,
+    updateRule: STAFF_RULE,
+    deleteRule: STAFF_RULE
+  };
+  let stock = existingByName.get('colella_giacenze');
+  if (!stock) {
+    console.log('CREATE collection colella_giacenze');
+    if (!DRY_RUN) {
+      stock = await pb.collections.create({
+        name: 'colella_giacenze',
+        type: 'base',
+        ...rules,
+        fields: [
+          { name: 'quantita', type: 'number', required: true },
+          { name: 'prezzo', type: 'number', required: false },
+          { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+          { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+        ].map(newFieldPayload)
+      });
+      existingByName.set('colella_giacenze', stock);
+    }
+  }
+  let moves = existingByName.get('colella_movimenti');
+  if (!moves) {
+    console.log('CREATE collection colella_movimenti');
+    if (!DRY_RUN) {
+      moves = await pb.collections.create({
+        name: 'colella_movimenti',
+        type: 'base',
+        ...rules,
+        fields: [
+          {
+            name: 'tipo',
+            type: 'select',
+            required: true,
+            maxSelect: 1,
+            values: ['spedizione', 'vendita', 'rettifica']
+          },
+          { name: 'quantita', type: 'number', required: true },
+          { name: 'prezzo', type: 'number', required: false },
+          { name: 'importo', type: 'number', required: false },
+          { name: 'con_fattura', type: 'bool', required: false },
+          { name: 'data', type: 'date', required: false },
+          { name: 'note', type: 'text', required: false },
+          { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+          { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+        ].map(newFieldPayload)
+      });
+      existingByName.set('colella_movimenti', moves);
+    }
+  }
+  if (DRY_RUN) return;
+  const stockNow = existingByName.get('colella_giacenze');
+  const qtyField = stockNow?.fields?.find((f) => f.name === 'quantita');
+  if (qtyField?.required) {
+    console.log('UPDATE  colella_giacenze: quantita può essere 0');
+    const updated = await pb.collections.update(stockNow.id, {
+      fields: stockNow.fields.map((f) => (f.name === 'quantita' ? { ...f, required: false } : f))
+    });
+    existingByName.set('colella_giacenze', updated);
+  }
+  await ensureRelation(pb, existingByName, 'colella_giacenze', {
+    name: 'prodotto',
+    type: 'relation',
+    required: true,
+    collectionId: products.id,
+    maxSelect: 1,
+    cascadeDelete: false
+  });
+  await ensureRelation(pb, existingByName, 'colella_movimenti', {
+    name: 'prodotto',
+    type: 'relation',
+    required: true,
+    collectionId: products.id,
+    maxSelect: 1,
+    cascadeDelete: false
+  });
+}
+
+async function addMissingFields(pb, existingByName, name, fields) {
+  const col = existingByName.get(name);
+  if (!col) return;
+  const missing = fields.filter((f) => !fieldExists(col.fields, f.name));
+  if (!missing.length) return;
+  console.log(`UPDATE  ${name}: + ${missing.map((f) => f.name).join(', ')}`);
+  if (DRY_RUN) return;
+  const updated = await pb.collections.update(col.id, {
+    fields: [...(col.fields || []), ...missing.map(newFieldPayload)]
+  });
+  existingByName.set(name, updated);
+}
+
+async function createBase(pb, existingByName, name, rules, fields) {
+  if (existingByName.get(name)) return existingByName.get(name);
+  console.log(`CREATE collection ${name}`);
+  if (DRY_RUN) return null;
+  const col = await pb.collections.create({
+    name,
+    type: 'base',
+    ...rules,
+    fields: fields.map(newFieldPayload)
+  });
+  existingByName.set(name, col);
+  return col;
+}
+
+async function ensureLotti(pb, existingByName) {
+  const products = existingByName.get('products');
+  if (!products) return;
+  const staff = {
+    listRule: STAFF_RULE,
+    viewRule: STAFF_RULE,
+    createRule: STAFF_RULE,
+    updateRule: STAFF_RULE,
+    deleteRule: STAFF_RULE
+  };
+  await addMissingFields(pb, existingByName, 'inventory_movements', [
+    { name: 'prezzo_unitario', type: 'number', required: false }
+  ]);
+  await createBase(pb, existingByName, 'inventory_lots', staff, [
+    { name: 'lotto_interno', type: 'text', required: false },
+    { name: 'lotto_dogana', type: 'text', required: false },
+    { name: 'quantita', type: 'number', required: false },
+    { name: 'quantita_iniziale', type: 'number', required: false },
+    { name: 'prezzo_unitario', type: 'number', required: false },
+    { name: 'numero_documento', type: 'text', required: false },
+    { name: 'fornitore', type: 'text', required: false },
+    { name: 'data', type: 'date', required: false },
+    { name: 'note', type: 'text', required: false },
+    { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+    { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+  ]);
+  await createBase(pb, existingByName, 'carichi_fornitore', staff, [
+    { name: 'fornitore', type: 'text', required: false },
+    { name: 'numero', type: 'text', required: false },
+    { name: 'data', type: 'date', required: false },
+    { name: 'note', type: 'text', required: false },
+    { name: 'file', type: 'file', required: false, maxSelect: 1, maxSize: 20000000, mimeTypes: [] },
+    { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+    { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+  ]);
+  if (DRY_RUN) return;
+  await ensureRelation(pb, existingByName, 'inventory_lots', {
+    name: 'prodotto',
+    type: 'relation',
+    required: true,
+    collectionId: products.id,
+    maxSelect: 1,
+    cascadeDelete: false
+  });
+}
+
+async function ensureAgentiEsterni(pb, existingByName) {
+  const products = existingByName.get('products');
+  const orders = existingByName.get('orders');
+  const admin = {
+    listRule: ADMIN_RULE,
+    viewRule: ADMIN_RULE,
+    createRule: ADMIN_RULE,
+    updateRule: ADMIN_RULE,
+    deleteRule: ADMIN_RULE
+  };
+  await createBase(pb, existingByName, 'agenti_esterni', admin, [
+    { name: 'nome', type: 'text', required: true },
+    { name: 'citta', type: 'text', required: false },
+    { name: 'note', type: 'text', required: false },
+    { name: 'attivo', type: 'bool', required: false },
+    { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+    { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+  ]);
+  await createBase(pb, existingByName, 'deposito_giacenze', admin, [
+    { name: 'quantita', type: 'number', required: false },
+    { name: 'prezzo', type: 'number', required: false },
+    { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+    { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+  ]);
+  await createBase(pb, existingByName, 'deposito_movimenti', admin, [
+    {
+      name: 'tipo',
+      type: 'select',
+      required: true,
+      maxSelect: 1,
+      values: ['spedizione', 'vendita', 'rettifica']
+    },
+    { name: 'quantita', type: 'number', required: true },
+    { name: 'prezzo', type: 'number', required: false },
+    { name: 'importo', type: 'number', required: false },
+    { name: 'con_fattura', type: 'bool', required: false },
+    { name: 'data', type: 'date', required: false },
+    { name: 'note', type: 'text', required: false },
+    { name: 'created', type: 'autodate', onCreate: true, onUpdate: false },
+    { name: 'updated', type: 'autodate', onCreate: true, onUpdate: true }
+  ]);
+  if (DRY_RUN || !products) return;
+  const agenti = existingByName.get('agenti_esterni');
+  if (!agenti) return;
+  await ensureRelation(pb, existingByName, 'deposito_giacenze', {
+    name: 'agente',
+    type: 'relation',
+    required: true,
+    collectionId: agenti.id,
+    maxSelect: 1,
+    cascadeDelete: true
+  });
+  await ensureRelation(pb, existingByName, 'deposito_giacenze', {
+    name: 'prodotto',
+    type: 'relation',
+    required: true,
+    collectionId: products.id,
+    maxSelect: 1,
+    cascadeDelete: false
+  });
+  await ensureRelation(pb, existingByName, 'deposito_movimenti', {
+    name: 'agente',
+    type: 'relation',
+    required: true,
+    collectionId: agenti.id,
+    maxSelect: 1,
+    cascadeDelete: true
+  });
+  await ensureRelation(pb, existingByName, 'deposito_movimenti', {
+    name: 'prodotto',
+    type: 'relation',
+    required: true,
+    collectionId: products.id,
+    maxSelect: 1,
+    cascadeDelete: false
+  });
+  if (orders) {
+    await ensureRelation(pb, existingByName, 'orders', {
+      name: 'agente_esterno',
+      type: 'relation',
+      required: false,
+      collectionId: agenti.id,
+      maxSelect: 1,
+      cascadeDelete: false
+    });
+  }
+}
+
 async function main() {
   const pb = new PocketBase(PB_URL);
   pb.autoCancellation(false);
@@ -464,6 +826,12 @@ async function main() {
 
   await ensureClientHandoffFields(pb, existingByName);
   await ensureCrmCollection(pb, existingByName);
+  await ensureOrderPayment(pb);
+  await ensureExpenseDocumento(pb, existingByName);
+  await ensureOrderFiles(pb, existingByName);
+  await ensureColella(pb, existingByName);
+  await ensureLotti(pb, existingByName);
+  await ensureAgentiEsterni(pb, existingByName);
 
   // Relazioni che dipendono da ID collection già create
   const tasks = existingByName.get('admin_tasks');

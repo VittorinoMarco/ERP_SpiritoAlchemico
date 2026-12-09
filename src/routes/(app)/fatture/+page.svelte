@@ -171,7 +171,7 @@
 <div class="space-y-5 fade-in">
   <PageHeader
     titolo="Fatture"
-    sottotitolo="Proforma da inviare, poi fattura gestionale. FatturaPA (SDI) quando i dati fiscali sono completi. Il PDF attuale non è un XML fiscale."
+    sottotitolo="Per ora solo proforma. La fattura PDF si allega all’ordine. Il PDF non è un XML fiscale."
   />
 
   {#if loading}

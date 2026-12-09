@@ -52,8 +52,14 @@ const INSTRUCTIONS = [
   'Una vendita senza fattura è un ordine con con_fattura false. Non creare proforma né fattura per quell’ordine. La provvigione matura alla consegna.',
   'Una vendita con fattura (con_fattura true, il default) segue proforma e poi fattura. La provvigione matura solo quando la fattura è pagata.',
   'con_fattura si cambia solo mentre l’ordine è in bozza.',
+  'orders.stato è la spedizione: bozza, confermato, spedito, consegnato, annullato. orders.stato_pagamento è il pagamento, indipendente: da_incassare, parziale, pagato. Cambiare il pagamento non muove il magazzino e non crea la provvigione.',
   'Il CRM è la collection crm_contatti. tipo: ristorante, contatto, agente, distributore, sommelier, persona_di_spicco. stato: da_contattare, da_chiamare, contattato, in_trattativa, acquisito, non_interessato. Ristorante e distributore richiedono ragione_sociale.',
   'Per acquisire un prospect imposta stato acquisito su crm_contatti. Il connettore crea il cliente una sola volta e compila il campo cliente: ristorante e contatto diventano horeca, il distributore resta distributore. Sommelier, agente e persona di spicco diventano cliente solo se hanno una ragione sociale. Non creare il cliente a mano.',
+  'La fatturazione ai clienti è sospesa. Puoi creare solo una proforma. La fattura, la ricevuta o un altro PDF si allegano all’ordine con attach_order_file. Per leggere un file già allegato, anche la proforma, usa get_order_file.',
+  'Colella ha una giacenza sua. spedisci_a_colella scala il magazzino nostro e carica lui. registra_vendita_colella scala solo la sua giacenza, di solito senza fattura e senza provvigione. Il prezzo si imposta con imposta_prezzo_colella.',
+  'Un agente senza accesso, per esempio chi a Roma compra e a volte rivende senza mandare l’ordine, non è un utente. Si crea con crea_agente_esterno, senza email e senza password. spedisci_ad_agente sposta la merce dal magazzino nostro al suo. registra_vendita_agente segna quello che ha venduto lui e non crea provvigione. Se invece manda un ordine vero, crea l’ordine e metti orders.agente_esterno. Non usare create_user per questi agenti.',
+  'Il costo di una bottiglia sta sul lotto, non sul prodotto. Quando l’utente incolla una fattura fornitore, leggi le righe e chiama carica_fattura_fornitore. Usa il prezzo unitario senza IVA se la fattura mostra entrambi. Abbina per SKU o per nome esatto. Se un prodotto o un prezzo non è chiaro, non inventarlo e non chiamare lo strumento: chiedi. Lo strumento non crea la spesa: l’uscita resta a parte.',
+  'Una spesa senza fattura e senza scontrino è una expenses con documento nessuno. documento può essere fattura, scontrino o nessuno.',
   'Per eliminare un record passa confirm esattamente DELETE.',
   'I filtri usano la sintassi PocketBase, per esempio ragione_sociale ~ "Bar".',
   'Non inventare id: leggili prima con list_records o get_record.',
@@ -312,6 +318,190 @@ const tools = [
       required: ['collection', 'id', 'confirm'],
       additionalProperties: false
     }
+  },
+  {
+    name: 'list_order_files',
+    description: 'Elenca i file allegati a un ordine: proforma, fattura, ricevuta o altro.',
+    readOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: { ordine: { type: 'string' } },
+      required: ['ordine'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'get_order_file',
+    description: 'Restituisce un file allegato all’ordine, in base64. Usalo per leggere la proforma o una fattura PDF.',
+    readOnly: true,
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string', description: 'Id del record order_files' } },
+      required: ['id'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'attach_order_file',
+    description: 'Allega un PDF o un altro file a un ordine. tipo: fattura, ricevuta, proforma, altro. Il contenuto è base64.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ordine: { type: 'string' },
+        tipo: { type: 'string' },
+        filename: { type: 'string' },
+        base64: { type: 'string' },
+        nota: { type: 'string' }
+      },
+      required: ['ordine', 'tipo', 'filename', 'base64'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'spedisci_a_colella',
+    description: 'Scala il magazzino nostro e carica la stessa quantità sulla giacenza di Colella.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prodotto: { type: 'string' },
+        quantita: { type: 'number' },
+        note: { type: 'string' }
+      },
+      required: ['prodotto', 'quantita'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'registra_vendita_colella',
+    description: 'Registra una vendita di Colella. Scala solo la sua giacenza, senza provvigione. con_fattura di default false.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prodotto: { type: 'string' },
+        quantita: { type: 'number' },
+        prezzo: { type: 'number' },
+        data: { type: 'string', description: 'YYYY-MM-DD' },
+        note: { type: 'string' },
+        con_fattura: { type: 'boolean' }
+      },
+      required: ['prodotto', 'quantita', 'prezzo'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'imposta_prezzo_colella',
+    description: 'Imposta o corregge il prezzo a cui Colella vende un prodotto. Non muove la giacenza.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prodotto: { type: 'string' },
+        prezzo: { type: 'number' }
+      },
+      required: ['prodotto', 'prezzo'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'carica_fattura_fornitore',
+    description: 'Carica in magazzino le righe di una fattura fornitore già letta. Ogni riga apre un lotto con il suo prezzo unitario. Non crea la spesa.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        fornitore: { type: 'string' },
+        numero: { type: 'string' },
+        data: { type: 'string' },
+        note: { type: 'string' },
+        filename: { type: 'string' },
+        base64: { type: 'string' },
+        righe: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              sku: { type: 'string' },
+              nome: { type: 'string' },
+              prodotto: { type: 'string' },
+              quantita: { type: 'number' },
+              prezzo_unitario: { type: 'number' },
+              lotto_dogana: { type: 'string' }
+            },
+            required: ['quantita', 'prezzo_unitario']
+          }
+        }
+      },
+      required: ['righe'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'crea_agente_esterno',
+    description: 'Crea un agente gestito dall’admin, senza email e senza password. Non è un utente e non entra nel gestionale.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nome: { type: 'string' },
+        citta: { type: 'string' },
+        note: { type: 'string' }
+      },
+      required: ['nome'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'spedisci_ad_agente',
+    description: 'Scala il magazzino nostro e carica la stessa quantità sulla giacenza di un agente esterno.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agente: { type: 'string' },
+        prodotto: { type: 'string' },
+        quantita: { type: 'number' },
+        note: { type: 'string' }
+      },
+      required: ['agente', 'prodotto', 'quantita'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'registra_vendita_agente',
+    description: 'Segna una vendita fatta dall’agente esterno. Scala solo la sua giacenza e non crea provvigione.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agente: { type: 'string' },
+        prodotto: { type: 'string' },
+        quantita: { type: 'number' },
+        prezzo: { type: 'number' },
+        data: { type: 'string' },
+        note: { type: 'string' },
+        con_fattura: { type: 'boolean' }
+      },
+      required: ['agente', 'prodotto', 'quantita', 'prezzo'],
+      additionalProperties: false
+    }
+  },
+  {
+    name: 'imposta_prezzo_agente',
+    description: 'Imposta il prezzo a cui un agente esterno rivende un prodotto. Non muove la giacenza.',
+    readOnly: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        agente: { type: 'string' },
+        prodotto: { type: 'string' },
+        prezzo: { type: 'number' }
+      },
+      required: ['agente', 'prodotto', 'prezzo'],
+      additionalProperties: false
+    }
   }
 ];
 
@@ -501,6 +691,440 @@ async function acquireCrm(id) {
   return { contatto: record, clienteId: created.id, clienteCreato: true, clienteGiaEsistente: false, soloPersona: false };
 }
 
+const ORDER_FILE_TIPI = new Set(['proforma', 'fattura', 'ricevuta', 'altro']);
+
+function ymdRome(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(date);
+}
+
+function money2(value) {
+  return Math.round(Number(value) * 100) / 100;
+}
+
+function assertNoFatturaCliente(data) {
+  if (data?.tipo && data.tipo !== 'proforma') {
+    throw new Error('Fatturazione sospesa. Si crea solo la proforma. La fattura PDF si allega all’ordine con attach_order_file.');
+  }
+}
+
+async function colellaRow(prodotto) {
+  try {
+    return await withPb(() => pb.collection('colella_giacenze').getFirstListItem(`prodotto = "${prodotto}"`));
+  } catch (err) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
+}
+
+async function saveColellaQty(prodotto, quantita, prezzo) {
+  const current = await colellaRow(prodotto);
+  if (current) {
+    const data = { quantita };
+    if (prezzo != null) data.prezzo = prezzo;
+    return withPb(() => pb.collection('colella_giacenze').update(current.id, data));
+  }
+  return withPb(() => pb.collection('colella_giacenze').create({ prodotto, quantita, prezzo: prezzo ?? 0 }));
+}
+
+async function shipColella(input) {
+  const prodotto = String(input?.prodotto || '');
+  const qty = Math.floor(Number(input?.quantita));
+  if (!/^[A-Za-z0-9]{1,50}$/.test(prodotto) || qty <= 0) throw new Error('Servono prodotto e quantità.');
+  const invList = await withPb(() => pb.collection('inventory').getFullList({ filter: `prodotto = "${prodotto}"` }));
+  const have = Number(invList[0]?.giacenza ?? 0);
+  if (have < qty) throw new Error(`In magazzino ci sono ${have} pezzi: non bastano per spedirne ${qty}.`);
+  const current = await colellaRow(prodotto);
+  const before = Number(current?.quantita ?? 0);
+  await saveColellaQty(prodotto, before + qty);
+  try {
+    await withPb(() =>
+      pb.collection('inventory_movements').create({
+        prodotto,
+        tipo: 'scarico',
+        quantita: qty,
+        causale: `Spedizione a Colella${input.note ? ` · ${input.note}` : ''}`
+      })
+    );
+    if (invList[0]) await withPb(() => pb.collection('inventory').update(invList[0].id, { 'giacenza-': qty }));
+    else await withPb(() => pb.collection('inventory').create({ prodotto, giacenza: -qty, giacenza_minima: 0 }));
+    await consumeLots(prodotto, qty);
+    const movimento = await withPb(() =>
+      pb.collection('colella_movimenti').create({
+        prodotto,
+        tipo: 'spedizione',
+        quantita: qty,
+        data: ymdRome(),
+        note: input.note || undefined,
+        con_fattura: false
+      })
+    );
+    return { prodotto, quantitaColella: before + qty, movimento: movimento.id };
+  } catch (err) {
+    await saveColellaQty(prodotto, before);
+    throw err;
+  }
+}
+
+async function sellColella(input) {
+  const prodotto = String(input?.prodotto || '');
+  const qty = Math.floor(Number(input?.quantita));
+  const prezzo = money2(input?.prezzo);
+  if (!/^[A-Za-z0-9]{1,50}$/.test(prodotto) || qty <= 0) throw new Error('Servono prodotto e quantità.');
+  if (!Number.isFinite(prezzo) || prezzo < 0) throw new Error('Prezzo non valido.');
+  const current = await colellaRow(prodotto);
+  const have = Number(current?.quantita ?? 0);
+  if (have < qty) throw new Error(`Colella ha ${have} pezzi: non può venderne ${qty}.`);
+  await saveColellaQty(prodotto, have - qty, current?.prezzo);
+  const importo = money2(qty * prezzo);
+  try {
+    const movimento = await withPb(() =>
+      pb.collection('colella_movimenti').create({
+        prodotto,
+        tipo: 'vendita',
+        quantita: qty,
+        prezzo,
+        importo,
+        data: input.data || ymdRome(),
+        note: input.note || undefined,
+        con_fattura: input.con_fattura === true
+      })
+    );
+    return { prodotto, quantitaColella: have - qty, importo, con_fattura: input.con_fattura === true, movimento: movimento.id };
+  } catch (err) {
+    await saveColellaQty(prodotto, have);
+    throw err;
+  }
+}
+
+function isRecordId(value) {
+  return /^[A-Za-z0-9]{1,50}$/.test(String(value || ''));
+}
+
+function plainName(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function formatLotto(n) {
+  const pad = n < 1000 ? 3 : String(n).length;
+  return `L${String(n).padStart(pad, '0')}`;
+}
+
+async function nextLotNumber() {
+  let max = 0;
+  const rows = await withPb(() =>
+    pb.collection('inventory_movements').getFullList({ fields: 'lotto_interno', filter: 'lotto_interno != ""' })
+  );
+  for (const row of rows) {
+    const match = String(row.lotto_interno || '').trim().match(/^L(\d+)$/i);
+    if (match) max = Math.max(max, parseInt(match[1], 10));
+  }
+  return max;
+}
+
+async function consumeLots(prodotto, qty) {
+  try {
+    const lots = await withPb(() =>
+      pb.collection('inventory_lots').getFullList({
+        filter: `prodotto = "${prodotto}" && quantita > 0`,
+        sort: 'created'
+      })
+    );
+    let left = qty;
+    for (const lot of lots) {
+      if (left <= 0) break;
+      const have = Number(lot.quantita) || 0;
+      const take = Math.min(have, left);
+      await withPb(() => pb.collection('inventory_lots').update(lot.id, { quantita: have - take }));
+      left -= take;
+    }
+  } catch {
+    // Giacenza storica senza lotti: lo scarico del prodotto è già stato fatto.
+  }
+}
+
+async function matchProduct(line, products) {
+  const id = String(line?.prodotto || '');
+  if (isRecordId(id) && id.length >= 15) {
+    const byId = products.find((product) => product.id === id);
+    if (byId) return byId;
+  }
+  const sku = plainName(line?.sku);
+  const nome = plainName(line?.nome);
+  if (sku) {
+    const hits = products.filter((product) => plainName(product.sku) === sku);
+    if (hits.length === 1) return hits[0];
+    if (hits.length > 1) throw new Error(`SKU ${line.sku} corrisponde a più prodotti.`);
+  }
+  if (nome) {
+    const exact = products.filter((product) => plainName(product.nome) === nome);
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) throw new Error(`Il nome ${line.nome} corrisponde a più prodotti.`);
+  }
+  return null;
+}
+
+async function loadSupplierInvoice(input) {
+  const righe = Array.isArray(input?.righe) ? input.righe : [];
+  if (!righe.length) throw new Error('La fattura non ha righe.');
+  const products = await withPb(() => pb.collection('products').getFullList({ fields: 'id,nome,sku' }));
+  const resolved = [];
+  const missing = [];
+  for (const line of righe) {
+    const qty = Math.floor(Number(line?.quantita));
+    const prezzo = money2(line?.prezzo_unitario);
+    if (qty <= 0 || !Number.isFinite(prezzo) || prezzo <= 0) {
+      throw new Error('Ogni riga deve avere quantità e prezzo unitario maggiori di zero.');
+    }
+    const product = await matchProduct(line, products);
+    if (!product) missing.push(line?.sku || line?.nome || line?.prodotto || 'riga senza nome');
+    else resolved.push({ product, qty, prezzo, lottoDogana: String(line?.lotto_dogana || '').trim() });
+  }
+  if (missing.length) {
+    throw new Error(`Non ho caricato nulla. Non trovo: ${missing.join(', ')}.`);
+  }
+  let sequence = await nextLotNumber();
+  const dataFattura = /^\d{4}-\d{2}-\d{2}$/.test(String(input?.data || '')) ? String(input.data) : '';
+  const meta = {
+    fornitore: input?.fornitore ? String(input.fornitore) : undefined,
+    numero: input?.numero ? String(input.numero) : undefined,
+    data: dataFattura || undefined,
+    note: input?.note ? String(input.note) : undefined
+  };
+  let fattura;
+  if (input?.base64) {
+    const bytes = Buffer.from(String(input.base64), 'base64');
+    if (!bytes.length || bytes.length > 8_000_000) throw new Error('File vuoto o troppo grande');
+    const filename = String(input.filename || 'fattura.pdf').replace(/[^\w.\- ]+/g, '_').slice(0, 80);
+    const fd = new FormData();
+    for (const [key, value] of Object.entries(meta)) if (value) fd.append(key, value);
+    fd.append('file', new File([bytes], filename || 'fattura.pdf'));
+    fattura = await withPb(() => pb.collection('carichi_fornitore').create(fd));
+  } else {
+    fattura = await withPb(() => pb.collection('carichi_fornitore').create(meta));
+  }
+  const lotti = [];
+  for (const line of resolved) {
+    sequence += 1;
+    const lotto = formatLotto(sequence);
+    await withPb(() =>
+      pb.collection('inventory_movements').create({
+        prodotto: line.product.id,
+        tipo: 'carico',
+        quantita: line.qty,
+        causale: `Fattura fornitore${input?.numero ? ` ${input.numero}` : ''}`,
+        lotto_interno: lotto,
+        lotto_dogana: line.lottoDogana || undefined,
+        prezzo_unitario: line.prezzo
+      })
+    );
+    const lot = await withPb(() =>
+      pb.collection('inventory_lots').create({
+        prodotto: line.product.id,
+        lotto_interno: lotto,
+        lotto_dogana: line.lottoDogana || undefined,
+        quantita: line.qty,
+        quantita_iniziale: line.qty,
+        prezzo_unitario: line.prezzo,
+        numero_documento: input?.numero || undefined,
+        fornitore: input?.fornitore || undefined,
+        data: dataFattura || ymdRome()
+      })
+    );
+    const inv = await withPb(() => pb.collection('inventory').getFullList({ filter: `prodotto = "${line.product.id}"` }));
+    if (inv[0]) {
+      await withPb(() =>
+        pb.collection('inventory').update(inv[0].id, {
+          'giacenza+': line.qty,
+          lotto,
+          ...(line.lottoDogana ? { lotto_dogana: line.lottoDogana } : {})
+        })
+      );
+    } else {
+      await withPb(() =>
+        pb.collection('inventory').create({
+          prodotto: line.product.id,
+          giacenza: line.qty,
+          giacenza_minima: 0,
+          lotto,
+          ...(line.lottoDogana ? { lotto_dogana: line.lottoDogana } : {})
+        })
+      );
+    }
+    lotti.push({ lotto: lot.lotto_interno, prodotto: line.product.nome, quantita: line.qty, prezzo: line.prezzo });
+  }
+  return { fattura: fattura.id, lotti };
+}
+
+async function depositoRow(agente, prodotto) {
+  try {
+    return await withPb(() =>
+      pb.collection('deposito_giacenze').getFirstListItem(`agente = "${agente}" && prodotto = "${prodotto}"`)
+    );
+  } catch (err) {
+    if (err?.status === 404) return null;
+    throw err;
+  }
+}
+
+async function saveDepositoQty(agente, prodotto, quantita, prezzo) {
+  const current = await depositoRow(agente, prodotto);
+  if (current) {
+    const data = { quantita };
+    if (prezzo != null) data.prezzo = prezzo;
+    return withPb(() => pb.collection('deposito_giacenze').update(current.id, data));
+  }
+  return withPb(() => pb.collection('deposito_giacenze').create({ agente, prodotto, quantita, prezzo: prezzo ?? 0 }));
+}
+
+async function createExternalAgent(input) {
+  const nome = String(input?.nome || '').trim();
+  if (!nome) throw new Error('Serve il nome.');
+  const row = await withPb(() =>
+    pb.collection('agenti_esterni').create({
+      nome,
+      citta: input?.citta ? String(input.citta).trim() : undefined,
+      note: input?.note ? String(input.note).trim() : undefined,
+      attivo: true
+    })
+  );
+  return { id: row.id, nome: row.nome, citta: row.citta };
+}
+
+async function shipExternalAgent(input) {
+  const agente = String(input?.agente || '');
+  const prodotto = String(input?.prodotto || '');
+  const qty = Math.floor(Number(input?.quantita));
+  if (!isRecordId(agente) || !isRecordId(prodotto) || qty <= 0) throw new Error('Servono agente, prodotto e quantità.');
+  await withPb(() => pb.collection('agenti_esterni').getOne(agente));
+  const invList = await withPb(() => pb.collection('inventory').getFullList({ filter: `prodotto = "${prodotto}"` }));
+  const have = Number(invList[0]?.giacenza ?? 0);
+  if (have < qty) throw new Error(`In magazzino ci sono ${have} pezzi: non bastano per spedirne ${qty}.`);
+  const current = await depositoRow(agente, prodotto);
+  const before = Number(current?.quantita ?? 0);
+  await saveDepositoQty(agente, prodotto, before + qty);
+  try {
+    await withPb(() =>
+      pb.collection('inventory_movements').create({
+        prodotto,
+        tipo: 'scarico',
+        quantita: qty,
+        causale: `Spedizione a agente esterno${input.note ? ` · ${input.note}` : ''}`
+      })
+    );
+    if (invList[0]) await withPb(() => pb.collection('inventory').update(invList[0].id, { 'giacenza-': qty }));
+    else await withPb(() => pb.collection('inventory').create({ prodotto, giacenza: -qty, giacenza_minima: 0 }));
+    await consumeLots(prodotto, qty);
+    const movimento = await withPb(() =>
+      pb.collection('deposito_movimenti').create({
+        agente,
+        prodotto,
+        tipo: 'spedizione',
+        quantita: qty,
+        data: ymdRome(),
+        note: input.note || undefined,
+        con_fattura: false
+      })
+    );
+    return { agente, prodotto, quantitaAgente: before + qty, movimento: movimento.id };
+  } catch (err) {
+    await saveDepositoQty(agente, prodotto, before);
+    throw err;
+  }
+}
+
+async function sellExternalAgent(input) {
+  const agente = String(input?.agente || '');
+  const prodotto = String(input?.prodotto || '');
+  const qty = Math.floor(Number(input?.quantita));
+  const prezzo = money2(input?.prezzo);
+  if (!isRecordId(agente) || !isRecordId(prodotto) || qty <= 0) throw new Error('Servono agente, prodotto e quantità.');
+  if (!Number.isFinite(prezzo) || prezzo < 0) throw new Error('Prezzo non valido.');
+  const current = await depositoRow(agente, prodotto);
+  const have = Number(current?.quantita ?? 0);
+  if (have < qty) throw new Error(`Questo agente ha ${have} pezzi: non può venderne ${qty}.`);
+  await saveDepositoQty(agente, prodotto, have - qty, current?.prezzo);
+  try {
+    const movimento = await withPb(() =>
+      pb.collection('deposito_movimenti').create({
+        agente,
+        prodotto,
+        tipo: 'vendita',
+        quantita: qty,
+        prezzo,
+        importo: money2(qty * prezzo),
+        data: input.data || ymdRome(),
+        note: input.note || undefined,
+        con_fattura: input.con_fattura === true
+      })
+    );
+    return { agente, prodotto, quantitaAgente: have - qty, importo: money2(qty * prezzo), movimento: movimento.id };
+  } catch (err) {
+    await saveDepositoQty(agente, prodotto, have);
+    throw err;
+  }
+}
+
+async function priceExternalAgent(input) {
+  const agente = String(input?.agente || '');
+  const prodotto = String(input?.prodotto || '');
+  const prezzo = money2(input?.prezzo);
+  if (!isRecordId(agente) || !isRecordId(prodotto) || !Number.isFinite(prezzo) || prezzo < 0) throw new Error('Prezzo non valido.');
+  const current = await depositoRow(agente, prodotto);
+  const row = await saveDepositoQty(agente, prodotto, Number(current?.quantita ?? 0), prezzo);
+  return { agente, prodotto, prezzo: Number(row.prezzo), quantita: Number(row.quantita) };
+}
+
+async function priceColella(input) {
+  const prodotto = String(input?.prodotto || '');
+  const prezzo = money2(input?.prezzo);
+  if (!/^[A-Za-z0-9]{1,50}$/.test(prodotto) || !Number.isFinite(prezzo) || prezzo < 0) throw new Error('Prezzo non valido.');
+  const current = await colellaRow(prodotto);
+  const row = await saveColellaQty(prodotto, Number(current?.quantita ?? 0), prezzo);
+  return { prodotto, prezzo: Number(row.prezzo), quantita: Number(row.quantita) };
+}
+
+async function listOrderFiles(ordine) {
+  if (!/^[A-Za-z0-9]{1,50}$/.test(ordine || '')) throw new Error('Id ordine non valido');
+  const res = await withPb(() =>
+    pb.collection('order_files').getList(1, 50, { filter: `ordine = "${ordine}"`, sort: '-created' })
+  );
+  return {
+    totalItems: res.totalItems,
+    items: res.items.map((row) => ({ id: row.id, tipo: row.tipo, nota: row.nota, file: row.file, created: row.created }))
+  };
+}
+
+async function readOrderFile(id) {
+  if (!/^[A-Za-z0-9]{1,50}$/.test(id || '')) throw new Error('Id non valido');
+  const row = await withPb(() => pb.collection('order_files').getOne(id));
+  if (!row.file) throw new Error('Questo allegato non ha un file');
+  const url = pb.files.getUrl ? pb.files.getUrl(row, row.file) : pb.files.getURL(row, row.file);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`File non leggibile (${res.status})`);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  if (bytes.length > 900_000) {
+    return { id: row.id, tipo: row.tipo, file: row.file, bytes: bytes.length, troppoGrande: true };
+  }
+  return { id: row.id, tipo: row.tipo, nota: row.nota, file: row.file, bytes: bytes.length, base64: bytes.toString('base64') };
+}
+
+async function attachOrderFile(input) {
+  const ordine = String(input?.ordine || '');
+  const tipo = String(input?.tipo || '');
+  const filename = String(input?.filename || 'documento.pdf').replace(/[^\w.\- ]+/g, '_').slice(0, 80);
+  if (!/^[A-Za-z0-9]{1,50}$/.test(ordine)) throw new Error('Id ordine non valido');
+  if (!ORDER_FILE_TIPI.has(tipo)) throw new Error('tipo deve essere proforma, fattura, ricevuta o altro');
+  const bytes = Buffer.from(String(input?.base64 || ''), 'base64');
+  if (!bytes.length || bytes.length > 8_000_000) throw new Error('File vuoto o troppo grande');
+  const fd = new FormData();
+  fd.append('ordine', ordine);
+  fd.append('tipo', tipo);
+  if (input?.nota) fd.append('nota', String(input.nota));
+  fd.append('file', new File([bytes], filename || 'documento.pdf'));
+  const row = await withPb(() => pb.collection('order_files').create(fd));
+  return { id: row.id, ordine, tipo, file: row.file };
+}
+
 async function assertFatturaConsentita(data) {
   if (!data?.ordine) return;
   const order = await withPb(() => pb.collection('orders').getOne(String(data.ordine)));
@@ -542,7 +1166,27 @@ async function callTool(name, args) {
       if (!a.data || typeof a.data !== 'object' || Array.isArray(a.data)) throw new Error('data deve essere un oggetto');
       if (a.collection === 'users') return ok(await createUser(a.data));
       if (a.collection === 'orders' && a.data.con_fattura == null) a.data.con_fattura = true;
-      if (a.collection === 'invoices') await assertFatturaConsentita(a.data);
+      if (a.collection === 'orders' && a.data.stato_pagamento == null) a.data.stato_pagamento = 'da_incassare';
+      if (a.collection === 'orders' && a.data.stato_pagamento != null && !['da_incassare', 'parziale', 'pagato'].includes(a.data.stato_pagamento)) {
+        throw new Error('stato_pagamento deve essere da_incassare, parziale o pagato');
+      }
+      if (a.collection === 'invoices') {
+        if (a.data.tipo == null) a.data.tipo = 'proforma';
+        assertNoFatturaCliente(a.data);
+        await assertFatturaConsentita(a.data);
+      }
+      if (a.collection === 'colella_movimenti') {
+        throw new Error('Usa spedisci_a_colella o registra_vendita_colella, così la giacenza resta allineata.');
+      }
+      if (a.collection === 'colella_giacenze' && Object.prototype.hasOwnProperty.call(a.data, 'quantita')) {
+        throw new Error('La quantità di Colella cambia solo con una spedizione o una vendita.');
+      }
+      if (a.collection === 'deposito_movimenti') {
+        throw new Error('Usa spedisci_ad_agente o registra_vendita_agente, così la giacenza resta allineata.');
+      }
+      if (a.collection === 'deposito_giacenze' && Object.prototype.hasOwnProperty.call(a.data, 'quantita')) {
+        throw new Error('La quantità di un agente esterno cambia solo con una spedizione o una vendita.');
+      }
       if (a.collection === 'crm_contatti') {
         if (a.data.stato == null) a.data.stato = 'da_contattare';
         prepareCrmWrite(a.data, null);
@@ -559,13 +1203,31 @@ async function callTool(name, args) {
       await assertCollection(a.collection);
       if (!/^[A-Za-z0-9]{1,50}$/.test(a.id || '')) throw new Error('Id non valido');
       if (!a.data || typeof a.data !== 'object' || Array.isArray(a.data)) throw new Error('data deve essere un oggetto');
+      if (a.collection === 'orders' && a.data.stato_pagamento != null && !['da_incassare', 'parziale', 'pagato'].includes(a.data.stato_pagamento)) {
+        throw new Error('stato_pagamento deve essere da_incassare, parziale o pagato');
+      }
       if (a.collection === 'orders' && Object.prototype.hasOwnProperty.call(a.data, 'con_fattura')) {
         const current = await withPb(() => pb.collection('orders').getOne(a.id));
         if (current.stato && current.stato !== 'bozza' && Boolean(current.con_fattura) !== Boolean(a.data.con_fattura)) {
           throw new Error('con_fattura si può cambiare solo mentre l’ordine è in bozza');
         }
       }
-      if (a.collection === 'invoices' && a.data.ordine) await assertFatturaConsentita(a.data);
+      if (a.collection === 'invoices') {
+        assertNoFatturaCliente(a.data);
+        if (a.data.ordine) await assertFatturaConsentita(a.data);
+      }
+      if (a.collection === 'colella_movimenti') {
+        throw new Error('Usa spedisci_a_colella o registra_vendita_colella, così la giacenza resta allineata.');
+      }
+      if (a.collection === 'colella_giacenze' && Object.prototype.hasOwnProperty.call(a.data, 'quantita')) {
+        throw new Error('La quantità di Colella cambia solo con una spedizione o una vendita.');
+      }
+      if (a.collection === 'deposito_movimenti') {
+        throw new Error('Usa spedisci_ad_agente o registra_vendita_agente, così la giacenza resta allineata.');
+      }
+      if (a.collection === 'deposito_giacenze' && Object.prototype.hasOwnProperty.call(a.data, 'quantita')) {
+        throw new Error('La quantità di un agente esterno cambia solo con una spedizione o una vendita.');
+      }
       if (a.collection === 'crm_contatti') {
         const current = await withPb(() => pb.collection('crm_contatti').getOne(a.id));
         prepareCrmWrite(a.data, current);
@@ -584,6 +1246,21 @@ async function callTool(name, args) {
       const row = await withPb(() => pb.collection(a.collection).update(a.id, a.data));
       return ok(row);
     }
+    if (name === 'list_order_files') return ok(await listOrderFiles(a.ordine));
+    if (name === 'get_order_file') {
+      const file = await readOrderFile(a.id);
+      const text = JSON.stringify(file);
+      return { content: [{ type: 'text', text }], isError: false };
+    }
+    if (name === 'attach_order_file') return ok(await attachOrderFile(a));
+    if (name === 'spedisci_a_colella') return ok(await shipColella(a));
+    if (name === 'registra_vendita_colella') return ok(await sellColella(a));
+    if (name === 'imposta_prezzo_colella') return ok(await priceColella(a));
+    if (name === 'carica_fattura_fornitore') return ok(await loadSupplierInvoice(a));
+    if (name === 'crea_agente_esterno') return ok(await createExternalAgent(a));
+    if (name === 'spedisci_ad_agente') return ok(await shipExternalAgent(a));
+    if (name === 'registra_vendita_agente') return ok(await sellExternalAgent(a));
+    if (name === 'imposta_prezzo_agente') return ok(await priceExternalAgent(a));
     if (name === 'delete_record') {
       await assertCollection(a.collection);
       if (a.confirm !== 'DELETE') throw new Error('Per eliminare, confirm deve essere esattamente DELETE');

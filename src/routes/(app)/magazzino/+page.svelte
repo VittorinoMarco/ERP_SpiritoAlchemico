@@ -45,6 +45,20 @@
   let movimentoQuantita = '';
   let movimentoCausale = '';
   let movimentoLottoDogana = '';
+  let movimentoPrezzo = '';
+  let movimentoFornitore = '';
+  let movimentoDocumento = '';
+  type Lotto = {
+    id: string;
+    lotto_interno?: string;
+    lotto_dogana?: string;
+    quantita?: number;
+    prezzo_unitario?: number;
+    numero_documento?: string;
+    fornitore?: string;
+    expand?: { prodotto?: { nome?: string } };
+  };
+  let lotti: Lotto[] = [];
   let movimentoNote = '';
   let movimentoSaving = false;
   let filterProdotto = '';
@@ -182,7 +196,7 @@
   async function loadData() {
     try {
       /** Ogni fetch isolato: se fallisce ordini/bozze, i prodotti restano comunque caricati (select fattura fornitore). */
-      const [invList, movList, prodList, resMap] = await Promise.all([
+      const [invList, movList, prodList, resMap, lotList] = await Promise.all([
         pb.collection('inventory').getFullList({ expand: 'prodotto' }).catch(() => []),
         pb.collection('inventory_movements')
           .getFullList({
@@ -191,12 +205,14 @@
           })
           .catch(() => []),
         pb.collection('products').getFullList<Product>().catch(() => []),
-        getQtyReservedByDraftOrders(pb).catch(() => new Map<string, number>())
+        getQtyReservedByDraftOrders(pb).catch(() => new Map<string, number>()),
+        pb.collection('inventory_lots').getFullList({ expand: 'prodotto', sort: '-created' }).catch(() => [])
       ]);
       inventory = invList as typeof inventory;
       movements = movList as typeof movements;
       products = prodList;
       draftReservations = resMap;
+      lotti = lotList as Lotto[];
     } catch {
       inventory = [];
       movements = [];
@@ -230,7 +246,10 @@
           quantita: qty,
           causale: movimentoCausale.trim() || undefined,
           utenteId: uid,
-          lottoDogana: movimentoLottoDogana.trim() || undefined
+          lottoDogana: movimentoLottoDogana.trim() || undefined,
+          prezzoUnitario: Number(String(movimentoPrezzo).replace(',', '.')) || undefined,
+          fornitore: movimentoFornitore.trim() || undefined,
+          numeroDocumento: movimentoDocumento.trim() || undefined
         });
         mov = { id: r.movementId };
       } else {
@@ -264,15 +283,17 @@
           });
         }
       }
-      const [newInv, newMov, resMap] = await Promise.all([
+      const [newInv, newMov, resMap, newLots] = await Promise.all([
         pb.collection('inventory').getFullList({ expand: 'prodotto' }),
         pb.collection('inventory_movements').getFullList({
           expand: 'prodotto,utente',
           sort: '-data_movimento'
         }),
-        getQtyReservedByDraftOrders(pb)
+        getQtyReservedByDraftOrders(pb),
+        pb.collection('inventory_lots').getFullList({ expand: 'prodotto', sort: '-created' }).catch(() => [])
       ]);
       inventory = newInv as typeof inventory;
+      lotti = newLots as Lotto[];
       movements = newMov as typeof movements;
       draftReservations = resMap;
       sottoScortaCount.set(inventory.filter((i) => isSottoScortaGiacenza(i.giacenza)).length);
@@ -516,6 +537,40 @@
           <EmptyState icon={Package} titolo="Nessuna giacenza" testo="Nessun prodotto corrisponde ai filtri." />
         {/if}
       </Card>
+      <Card className="!p-0 overflow-hidden">
+        <div class="px-5 pt-5 lg:px-6">
+          <h2 class="text-lg font-semibold">Prezzo per lotto</h2>
+          <p class="mt-1 mb-4 text-sm text-[#3e4654]">Ogni carico tiene il costo di quella fattura. I pezzi escono dai lotti più vecchi.</p>
+        </div>
+        {#if lotti.length === 0}
+          <p class="px-6 pb-8 text-sm text-[#3e4654]">Nessun lotto con prezzo. I carichi precedenti restano solo come giacenza.</p>
+        {:else}
+          <div class="table-scroll">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left">
+                  <th class="px-6 py-2">Lotto</th>
+                  <th class="px-3 py-2">Prodotto</th>
+                  <th class="px-3 py-2 text-right">Rimasti</th>
+                  <th class="px-3 py-2 text-right">Prezzo</th>
+                  <th class="px-6 py-2">Fattura</th>
+                </tr>
+              </thead>
+              <tbody>
+                {#each lotti as lotto (lotto.id)}
+                  <tr class="border-t border-black/5">
+                    <td class="px-6 py-3 font-medium">{lotto.lotto_interno || '—'}</td>
+                    <td class="px-3 py-3">{lotto.expand?.prodotto?.nome ?? '—'}</td>
+                    <td class="px-3 py-3 text-right tabular-nums">{lotto.quantita ?? 0}</td>
+                    <td class="px-3 py-3 text-right tabular-nums">{lotto.prezzo_unitario != null ? formatEuro(Number(lotto.prezzo_unitario)) : '—'}</td>
+                    <td class="px-6 py-3">{[lotto.numero_documento, lotto.fornitore].filter(Boolean).join(' · ') || '—'}</td>
+                  </tr>
+                {/each}
+              </tbody>
+            </table>
+          </div>
+        {/if}
+      </Card>
     {/if}
 
     <!-- Tab Movimenti -->
@@ -730,8 +785,22 @@
           class="field w-full"
         />
         <p class="mt-1 text-xs text-[#6B7280]">
-          Il lotto interno (L001, L002, …) viene assegnato in automatico. La dogana serve alla tracciabilità.
+          Il lotto interno (L001, L002, …) viene assegnato in automatico. Il prezzo è quello di questa fattura, non il listino.
         </p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label for="prezzo_lotto" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Prezzo bottiglia (€)</label>
+          <input id="prezzo_lotto" inputmode="decimal" bind:value={movimentoPrezzo} placeholder="es. 4,80" class="field w-full" />
+        </div>
+        <div>
+          <label for="fornitore_lotto" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Fornitore</label>
+          <input id="fornitore_lotto" bind:value={movimentoFornitore} class="field w-full" />
+        </div>
+        <div>
+          <label for="doc_lotto" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">N. fattura</label>
+          <input id="doc_lotto" bind:value={movimentoDocumento} class="field w-full" />
+        </div>
       </div>
     {/if}
     <div class="flex justify-end gap-3">

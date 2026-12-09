@@ -4,9 +4,11 @@ import {
   Contact,
   Users,
   UserCircle,
+  UserRound,
   FileText,
   Package,
   Boxes,
+  Store,
   Wallet,
   BarChart2,
   Kanban,
@@ -49,10 +51,12 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'crm', label: 'CRM', short: 'CRM', href: '/crm', icon: Contact, group: 'vendite', roles: ['admin', 'agente'] },
   { id: 'clienti', label: 'Clienti', href: '/clienti', icon: Users, group: 'vendite', roles: ['admin', 'agente'] },
   { id: 'agenti', label: 'Agenti', href: '/agenti', icon: UserCircle, group: 'vendite', roles: ['admin'] },
+  { id: 'agenti-esterni', label: 'Agenti esterni', short: 'Esterni', href: '/agenti-esterni', icon: UserRound, group: 'vendite', roles: ['admin'] },
   { id: 'fatture', label: 'Fatture', href: '/fatture', icon: FileText, group: 'vendite', roles: ['admin'] },
 
   { id: 'prodotti', label: 'Prodotti', href: '/prodotti', icon: Package, group: 'catalogo', roles: ['admin'] },
   { id: 'magazzino', label: 'Magazzino', href: '/magazzino', icon: Boxes, group: 'catalogo', roles: ['admin', 'magazziniere'] },
+  { id: 'colella', label: 'Colella', href: '/colella', icon: Store, group: 'catalogo', roles: ['admin', 'magazziniere'] },
 
   { id: 'uscite', label: 'Uscite', href: '/uscite', icon: Wallet, group: 'finanza', roles: ['admin'] },
   { id: 'analytics', label: 'Analytics', href: '/analytics', icon: BarChart2, group: 'finanza', roles: ['admin'] },
@@ -91,9 +95,9 @@ export const PRIMARY_IDS: Record<Role, string[]> = {
 
 /** Seconda fascia, sempre scritta. Il resto sta sotto «Altro». */
 export const MORE_IDS: Record<Role, string[]> = {
-  admin: ['agenti', 'prodotti', 'uscite', 'analytics'],
+  admin: ['colella', 'agenti', 'agenti-esterni', 'prodotti', 'uscite', 'analytics'],
   agente: [],
-  magazziniere: []
+  magazziniere: ['colella']
 };
 
 export const MOBILE_PRIMARY = PRIMARY_IDS;

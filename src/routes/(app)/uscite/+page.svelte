@@ -22,11 +22,12 @@
     Calendar,
     Wallet
   } from 'lucide-svelte';
-  import type { Expense, ExpenseTipo, ExpenseOrigine } from '$lib/types/expense';
+  import type { Expense, ExpenseTipo, ExpenseOrigine, ExpenseDocumento } from '$lib/types/expense';
   import {
     EXPENSE_TIPO_LABELS,
     EXPENSE_TIPO_BADGE,
-    EXPENSE_ORIGINE_LABELS
+    EXPENSE_ORIGINE_LABELS,
+    EXPENSE_DOCUMENTO_LABELS
   } from '$lib/types/expense';
 
   type Role = 'admin' | 'agente' | 'magazziniere';
@@ -55,6 +56,7 @@
   let formIvaImporto = '';
   let formNumeroDocumento = '';
   let formOrigine: ExpenseOrigine = 'manuale';
+  let formDocumento: ExpenseDocumento = 'fattura';
   let editingOrigineMagazzino = false;
   let deleteId: string | null = null;
   let deleting = false;
@@ -164,6 +166,7 @@
     formIvaImporto = '';
     formNumeroDocumento = '';
     formOrigine = 'manuale';
+    formDocumento = 'fattura';
     editingOrigineMagazzino = false;
     modalOpen = true;
   }
@@ -181,6 +184,7 @@
     formIvaImporto =
       e.iva_importo != null && !Number.isNaN(Number(e.iva_importo)) ? String(e.iva_importo) : '';
     formNumeroDocumento = e.numero_documento ?? '';
+    formDocumento = (e.documento as ExpenseDocumento) || (e.allegato ? 'fattura' : 'nessuno');
     const o = (e.origine as ExpenseOrigine) || 'manuale';
     formOrigine = o;
     editingOrigineMagazzino = o === 'acquisto_magazzino' || o === 'fattura_fornitore';
@@ -198,6 +202,7 @@
     const iva = parseFloat(String(formIvaImporto).replace(',', '.'));
     if (Number.isFinite(iva) && iva >= 0) fd.append('iva_importo', String(iva));
     if (formNumeroDocumento.trim()) fd.append('numero_documento', formNumeroDocumento.trim());
+    fd.append('documento', formDocumento);
     if (!editingId || !editingOrigineMagazzino) {
       fd.append('origine', formOrigine);
     }
@@ -413,7 +418,7 @@
                 <th class="px-3 py-3 text-right">IVA</th>
                 <th class="px-3 py-3">Stato</th>
                 <th class="px-3 py-3 text-center">Mag.</th>
-                <th class="px-3 py-3">Allegato</th>
+                <th class="px-3 py-3">Documento</th>
                 <th class="px-4 py-3 text-right">Azioni</th>
               </tr>
             </thead>
@@ -455,11 +460,12 @@
                     {:else}<span class="text-xs text-[#9CA3AF]">—</span>{/if}
                   </td>
                   <td class="px-3 py-3">
+                    <span class="block text-xs">{EXPENSE_DOCUMENTO_LABELS[(e.documento as ExpenseDocumento) || 'nessuno'] ?? 'Senza fattura né scontrino'}</span>
                     {#if allegatoUrl(e)}
                       <a href={allegatoUrl(e)!} target="_blank" rel="noreferrer" class="inline-flex items-center gap-1 text-xs font-medium hover:underline">
                         <Paperclip class="h-3.5 w-3.5" />Apri<ExternalLink class="h-3 w-3" />
                       </a>
-                    {:else}<span class="text-xs text-[#9CA3AF]">—</span>{/if}
+                    {/if}
                   </td>
                   <td class="px-4 py-3 text-right whitespace-nowrap">
                     <button type="button" class="p-2 rounded-xl text-[#6B7280] hover:bg-black/5" onclick={() => openEdit(e)} aria-label="Modifica"><Pencil class="h-4 w-4" /></button>
@@ -573,7 +579,23 @@
       </label>
     {/if}
     <div>
-      <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="form-file">Allegato (fattura / scontrino)</label>
+      <span class="block text-sm font-medium text-[#1A1A1A] mb-1">Documento</span>
+      <div class="grid grid-cols-3 gap-2">
+        {#each ['fattura', 'scontrino', 'nessuno'] as kind (kind)}
+          <button
+            type="button"
+            class="min-h-11 rounded-2xl px-2 text-sm font-medium {formDocumento === kind ? 'bg-[#1A1A1A] text-white' : 'bg-white border border-black/10'}"
+            onclick={() => (formDocumento = kind as ExpenseDocumento)}
+          >
+            {EXPENSE_DOCUMENTO_LABELS[kind as ExpenseDocumento]}
+          </button>
+        {/each}
+      </div>
+    </div>
+    <div>
+      <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="form-file">
+        {formDocumento === 'nessuno' ? 'Allegato, se ne hai uno' : 'Allegato'}
+      </label>
       <input
         id="form-file"
         type="file"

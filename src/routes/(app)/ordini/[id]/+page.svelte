@@ -8,13 +8,17 @@
   import Button from '$lib/components/ui/Button.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
-  import { ArrowLeft, FileText, Copy, Trash2, Check, Receipt } from 'lucide-svelte';
+  import { ArrowLeft, FileText, Copy, Trash2, Check, Receipt, Paperclip } from 'lucide-svelte';
   import type { Order, OrderStato, OrderItem, OrderCanale } from '$lib/types/order';
   import {
     STATO_LABELS,
     STATO_BADGE_COLORS,
     STATO_STEPS,
     STATO_HINTS,
+    PAGAMENTO_STATI,
+    PAGAMENTO_LABELS,
+    PAGAMENTO_BADGE_COLORS,
+    pagamentoOf,
     CANALE_LABELS,
     CANALE_BADGE_COLORS
   } from '$lib/types/order';
@@ -38,6 +42,12 @@
   let order: Ordine | null = null;
   let items: Riga[] = [];
   let invoice: { id: string; numero_fattura?: string; stato?: string; tipo?: string } | null = null;
+  type OrderFile = { id: string; tipo?: string; nota?: string; file?: string; created?: string };
+  let orderFiles: OrderFile[] = [];
+  let fileTipo: 'fattura' | 'ricevuta' | 'proforma' | 'altro' = 'fattura';
+  let fileNote = '';
+  let filePick: FileList | null = null;
+  let agentiEsterni: { id: string; nome?: string; citta?: string }[] = [];
   let loading = true;
   let busy = false;
   let notice = '';
@@ -108,12 +118,66 @@
         expand: 'prodotto'
       })) as unknown as Riga[];
       await loadInvoice();
+      await loadFiles();
+      agentiEsterni = (await pb.collection('agenti_esterni').getFullList({ sort: 'nome', filter: 'attivo = true' }).catch(() => [])) as typeof agentiEsterni;
     } catch {
       order = null;
     } finally {
       loading = false;
     }
   });
+
+  async function loadFiles() {
+    try {
+      orderFiles = (await pb.collection('order_files').getFullList({
+        filter: `ordine = "${orderId}"`,
+        sort: '-created'
+      })) as OrderFile[];
+    } catch {
+      orderFiles = [];
+    }
+  }
+
+  function fileUrl(row: OrderFile): string {
+    if (!row.file) return '';
+    return pb.files.getUrl(row as unknown as { id: string; collectionId: string; collectionName: string }, row.file);
+  }
+
+  async function uploadOrderFile() {
+    const picked = filePick?.[0];
+    if (!picked || busy || !isAdmin) return;
+    busy = true;
+    notice = '';
+    try {
+      const fd = new FormData();
+      fd.append('ordine', orderId);
+      fd.append('tipo', fileTipo);
+      if (fileNote.trim()) fd.append('nota', fileNote.trim());
+      fd.append('file', picked);
+      await pb.collection('order_files').create(fd);
+      filePick = null;
+      fileNote = '';
+      await loadFiles();
+      flash('Documento allegato all’ordine.', 'ok');
+    } catch (e: any) {
+      flash(e?.message ?? 'Non sono riuscito ad allegare il file.');
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function deleteOrderFile(id: string) {
+    if (!isAdmin || busy) return;
+    busy = true;
+    try {
+      await pb.collection('order_files').delete(id);
+      await loadFiles();
+    } catch (e: any) {
+      flash(e?.message ?? 'Non sono riuscito a togliere il file.');
+    } finally {
+      busy = false;
+    }
+  }
 
   function flash(msg: string, kind: 'error' | 'ok' = 'error') {
     notice = msg;
@@ -320,6 +384,34 @@
     return nextDocumentNumber(pb, kind);
   }
 
+  async function setAgenteEsterno(id: string) {
+    if (!order || busy || !isAdmin) return;
+    busy = true;
+    notice = '';
+    try {
+      await pb.collection('orders').update(orderId, { agente_esterno: id || null });
+      await loadOrder();
+    } catch (e: any) {
+      flash(e?.message ?? 'Non sono riuscito a collegare l’agente');
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function setPagamento(value: 'da_incassare' | 'parziale' | 'pagato') {
+    if (!order || busy || !isAdmin || pagamentoOf(order.stato_pagamento) === value) return;
+    busy = true;
+    notice = '';
+    try {
+      await pb.collection('orders').update(orderId, { stato_pagamento: value });
+      await loadOrder();
+    } catch (e: any) {
+      flash(e?.message ?? 'Non sono riuscito a aggiornare il pagamento');
+    } finally {
+      busy = false;
+    }
+  }
+
   async function setConFattura(value: boolean) {
     if (!order || busy || !isAdmin || order.stato !== 'bozza' || order.con_fattura === value) return;
     busy = true;
@@ -449,6 +541,9 @@
       <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {STATO_BADGE_COLORS[order.stato] ?? 'bg-gray-100'}">
         {STATO_LABELS[order.stato] ?? order.stato}
       </span>
+      <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {PAGAMENTO_BADGE_COLORS[pagamentoOf(order.stato_pagamento)]}">
+        {PAGAMENTO_LABELS[pagamentoOf(order.stato_pagamento)]}
+      </span>
       <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {senzaFattura ? 'bg-[#1A1A1A] text-white' : 'bg-[#FFF3CD] text-[#1A1A1A]'}">
         {senzaFattura ? 'Senza fattura' : 'Con fattura'}
       </span>
@@ -476,6 +571,7 @@
       {#if order.stato === 'annullato'}
         <p class="text-sm text-rose-700 font-medium">Ordine annullato — la giacenza è stata riallineata.</p>
       {:else}
+        <p class="mb-3 text-sm font-semibold">Spedizione</p>
         <ol class="grid grid-cols-4 gap-1">
           {#each STATO_STEPS as stato, i}
             {@const done = currentIdx > i}
@@ -501,6 +597,31 @@
           {/each}
         </ol>
       {/if}
+      <div class="mt-6 border-t border-black/5 pt-5">
+        <p class="text-sm font-semibold">Pagamento</p>
+        <p class="mt-1 mb-3 text-sm text-[#3e4654]">Non cambia la spedizione e non muove il magazzino.</p>
+        {#if isAdmin}
+          <div class="grid grid-cols-3 gap-2" role="group" aria-label="Stato pagamento">
+            {#each PAGAMENTO_STATI as value}
+              <button
+                type="button"
+                class="min-h-11 rounded-2xl text-sm font-medium transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] {pagamentoOf(order.stato_pagamento) === value
+                  ? 'bg-[#1A1A1A] text-white'
+                  : 'border border-black/10 bg-white'}"
+                aria-pressed={pagamentoOf(order.stato_pagamento) === value}
+                disabled={busy}
+                onclick={() => setPagamento(value)}
+              >
+                {PAGAMENTO_LABELS[value]}
+              </button>
+            {/each}
+          </div>
+        {:else}
+          <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {PAGAMENTO_BADGE_COLORS[pagamentoOf(order.stato_pagamento)]}">
+            {PAGAMENTO_LABELS[pagamentoOf(order.stato_pagamento)]}
+          </span>
+        {/if}
+      </div>
     </Card>
 
     <div class="grid gap-5 lg:grid-cols-[1fr_340px] items-start">
@@ -557,6 +678,18 @@
               <dd class="text-sm font-medium mt-0.5">{CANALE_LABELS[order.canale as OrderCanale] ?? order.canale}</dd>
             </div>
           </dl>
+          {#if isAdmin}
+            <label class="mt-4 block max-w-md">
+              <span class="mb-1 block text-xs font-medium text-[#3e4654]">Agente senza accesso</span>
+              <select class="field w-full" value={order.agente_esterno || ''} onchange={(e) => setAgenteEsterno(e.currentTarget.value)}>
+                <option value="">Nessuno</option>
+                {#each agentiEsterni as agente (agente.id)}
+                  <option value={agente.id}>{agente.nome}{agente.citta ? ` · ${agente.citta}` : ''}</option>
+                {/each}
+              </select>
+              <span class="mt-1 block text-xs text-[#4e5968]">Non è un utente. Se rivende lui, la giacenza sta sulla sua scheda.</span>
+            </label>
+          {/if}
           {#if order.note}
             <div class="mt-4 pt-4 border-t border-black/5">
               <p class="text-xs text-[#6B7280]">Note</p>
@@ -626,6 +759,48 @@
             </div>
           </div>
         </Card>
+
+        {#if isAdmin}
+          <Card>
+            <h2 class="text-sm font-semibold mb-1">Documenti dell’ordine</h2>
+            <p class="text-sm text-[#3e4654] mb-4">La proforma si genera ancora. La fattura, la ricevuta o un altro PDF si allegano qui, senza emettere una fattura nel gestionale.</p>
+            {#if orderFiles.length === 0}
+              <p class="text-sm text-[#3e4654] mb-4">Nessun file allegato.</p>
+            {:else}
+              <ul class="mb-4 divide-y divide-black/5">
+                {#each orderFiles as doc (doc.id)}
+                  <li class="flex items-center gap-3 py-2.5">
+                    <Paperclip class="h-4 w-4 shrink-0" />
+                    <div class="min-w-0 flex-1">
+                      <a class="text-sm font-medium underline" href={fileUrl(doc)} target="_blank" rel="noreferrer">{doc.file || 'File'}</a>
+                      <p class="text-xs text-[#4e5968]">{doc.tipo}{doc.nota ? ` · ${doc.nota}` : ''}</p>
+                    </div>
+                    <button type="button" class="text-xs text-rose-700" onclick={() => deleteOrderFile(doc.id)}>Togli</button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <div class="grid gap-3 sm:grid-cols-[10rem_1fr]">
+              <label class="block">
+                <span class="mb-1 block text-xs font-medium text-[#3e4654]">Tipo</span>
+                <select class="field w-full" bind:value={fileTipo}>
+                  <option value="fattura">Fattura</option>
+                  <option value="ricevuta">Ricevuta</option>
+                  <option value="proforma">Proforma</option>
+                  <option value="altro">Altro</option>
+                </select>
+              </label>
+              <label class="block">
+                <span class="mb-1 block text-xs font-medium text-[#3e4654]">Nota</span>
+                <input class="field w-full" bind:value={fileNote} placeholder="Es. fattura del commercialista" />
+              </label>
+            </div>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+              <input class="text-sm" type="file" bind:files={filePick} />
+              <Button size="sm" disabled={busy || !filePick?.[0]} onclick={uploadOrderFile}>Allega</Button>
+            </div>
+          </Card>
+        {/if}
       </div>
 
       <!-- Azioni -->
@@ -649,7 +824,7 @@
             </p>
           {:else if delivered && !invoice}
             <p class="text-xs text-[#1A1A1A] rounded-xl bg-[#FFF3CD] p-3">
-              Vendita chiusa. Emetti la fattura: la provvigione matura solo quando la segni pagata.
+              Vendita chiusa. La fatturazione è sospesa: allega qui il PDF della fattura. La proforma resta disponibile.
             </p>
           {:else if !canOperate && order.stato === 'bozza'}
             <p class="text-xs text-[#6B7280] rounded-xl bg-[#FFF3CD] p-3">

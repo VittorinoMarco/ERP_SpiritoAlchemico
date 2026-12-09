@@ -12,7 +12,17 @@
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
   import Pagination from '$lib/components/ui/Pagination.svelte';
   import type { Order, OrderStato, OrderCanale } from '$lib/types/order';
-  import { STATO_LABELS, STATO_BADGE_COLORS, CANALE_LABELS, CANALE_BADGE_COLORS } from '$lib/types/order';
+  import {
+    STATO_LABELS,
+    STATO_BADGE_COLORS,
+    CANALE_LABELS,
+    CANALE_BADGE_COLORS,
+    PAGAMENTO_LABELS,
+    PAGAMENTO_BADGE_COLORS,
+    PAGAMENTO_STATI,
+    pagamentoOf,
+    type OrderPagamento
+  } from '$lib/types/order';
 
   type OrderRow = Order & {
     expand?: {
@@ -37,6 +47,7 @@
   let loading = true;
   let loadError = '';
   let statoFilter: OrderStato | 'tutti' = 'tutti';
+  let pagamentoFilter: OrderPagamento | 'tutti' = 'tutti';
   let canaleFilter: OrderCanale | '' = '';
   let agenteFilter = '';
   let dateFrom = '';
@@ -64,6 +75,7 @@
   $: q = search.trim().toLowerCase();
   $: filtered = orders.filter((o) => {
     if (statoFilter !== 'tutti' && normStato(o.stato) !== statoFilter) return false;
+    if (pagamentoFilter !== 'tutti' && pagamentoOf(o.stato_pagamento) !== pagamentoFilter) return false;
     if (canaleFilter && o.canale !== canaleFilter) return false;
     if (agenteFilter && o.agente !== agenteFilter) return false;
     if (q) {
@@ -79,7 +91,7 @@
   $: activeExtraFilters = [canaleFilter, agenteFilter, dateFrom, dateTo].filter(Boolean).length;
   $: paginated = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   // Ogni cambio filtro riporta alla prima pagina
-  $: (statoFilter, canaleFilter, agenteFilter, dateFrom, dateTo, q, (page = 1));
+  $: (statoFilter, pagamentoFilter, canaleFilter, agenteFilter, dateFrom, dateTo, q, (page = 1));
 
   onMount(async () => {
     try {
@@ -118,6 +130,7 @@
 
   function resetFilters() {
     statoFilter = 'tutti';
+    pagamentoFilter = 'tutti';
     canaleFilter = '';
     agenteFilter = '';
     dateFrom = '';
@@ -157,7 +170,7 @@
     </button>
   </div>
 
-  <div class="chip-row" role="tablist" aria-label="Filtra per stato">
+  <div class="chip-row" role="tablist" aria-label="Filtra per spedizione">
     {#each STATO_FILTERS as f}
       <button
         type="button"
@@ -170,6 +183,29 @@
         {#if f.value !== 'tutti' && statoCounts[f.value]}
           <span class="chip-count">{statoCounts[f.value]}</span>
         {/if}
+      </button>
+    {/each}
+  </div>
+
+  <div class="chip-row" role="tablist" aria-label="Filtra per pagamento">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={pagamentoFilter === 'tutti'}
+      class="chip {pagamentoFilter === 'tutti' ? 'chip-active' : ''}"
+      onclick={() => (pagamentoFilter = 'tutti')}
+    >
+      Pagamento
+    </button>
+    {#each PAGAMENTO_STATI as value}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={pagamentoFilter === value}
+        class="chip {pagamentoFilter === value ? 'chip-active' : ''}"
+        onclick={() => (pagamentoFilter = value)}
+      >
+        {PAGAMENTO_LABELS[value]}
       </button>
     {/each}
   </div>
@@ -189,7 +225,7 @@
     </select>
     <input type="date" bind:value={dateFrom} class="field md:!w-auto" aria-label="Dal" />
     <input type="date" bind:value={dateTo} class="field md:!w-auto" aria-label="Al" />
-    {#if activeExtraFilters || statoFilter !== 'tutti' || search}
+    {#if activeExtraFilters || statoFilter !== 'tutti' || pagamentoFilter !== 'tutti' || search}
       <button type="button" class="chip col-span-2 md:col-span-1 justify-center" onclick={resetFilters}>
         <X class="h-4 w-4" /> Azzera filtri
       </button>
@@ -225,7 +261,8 @@
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Cliente</th>
             {#if isAdmin}<th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Agente</th>{/if}
             <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Canale</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Stato</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Spedizione</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Pagamento</th>
             <th class="px-6 py-3 text-right text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Totale</th>
           </tr>
         </thead>
@@ -260,6 +297,11 @@
               <td class="px-4 py-3.5">
                 <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {STATO_BADGE_COLORS[o.stato] ?? 'bg-gray-100 text-gray-800'}">
                   {STATO_LABELS[o.stato] ?? o.stato}
+                </span>
+              </td>
+              <td class="px-4 py-3.5">
+                <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {PAGAMENTO_BADGE_COLORS[pagamentoOf(o.stato_pagamento)]}">
+                  {PAGAMENTO_LABELS[pagamentoOf(o.stato_pagamento)]}
                 </span>
               </td>
               <td class="px-6 py-3.5 text-sm font-bold text-right tabular-nums">{formatEuro(o.totale)}</td>

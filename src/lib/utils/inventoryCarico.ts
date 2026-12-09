@@ -19,10 +19,14 @@ export async function eseguiCaricoMagazzino(
     lottoInterno?: string;
     /** Lotto/numero dogana (tracciabilità). Opzionale. */
     lottoDogana?: string;
+    /** Costo unitario di questo lotto, preso dalla fattura fornitore. */
+    prezzoUnitario?: number;
+    numeroDocumento?: string;
+    fornitore?: string;
     /** Non assegnare un nuovo L00N (ripristino giacenza da annullo). */
     skipNuovoLotto?: boolean;
   }
-): Promise<{ movementId: string; inventoryId: string; giacenza: number }> {
+): Promise<{ movementId: string; inventoryId: string; giacenza: number; lottoInterno?: string }> {
   const { prodottoId, quantita, causale, utenteId, expenseId, ordineRif, lottoDogana, skipNuovoLotto } = opts;
   if (!prodottoId || quantita <= 0) throw new Error('Prodotto e quantità obbligatori');
 
@@ -42,6 +46,7 @@ export async function eseguiCaricoMagazzino(
   }
   if (lottoInterno) payload.lotto_interno = lottoInterno;
   if (lottoDogana?.trim()) payload.lotto_dogana = lottoDogana.trim();
+  if (opts.prezzoUnitario != null && Number.isFinite(opts.prezzoUnitario)) payload.prezzo_unitario = opts.prezzoUnitario;
 
   let mov;
   try {
@@ -52,6 +57,7 @@ export async function eseguiCaricoMagazzino(
     delete payload.ordine_rif;
     delete payload.lotto_interno;
     delete payload.lotto_dogana;
+    delete payload.prezzo_unitario;
     mov = await pb.collection('inventory_movements').create(payload);
   }
 
@@ -83,10 +89,33 @@ export async function eseguiCaricoMagazzino(
     });
   }
 
+  const deltaLotto = Math.abs(Math.floor(quantita));
+  if (skipNuovoLotto) {
+    await ripristinaLotti(pb, prodottoId, deltaLotto);
+  } else if (lottoInterno) {
+    try {
+      await pb.collection('inventory_lots').create({
+        prodotto: prodottoId,
+        lotto_interno: lottoInterno,
+        lotto_dogana: lottoDogana?.trim() || undefined,
+        quantita: deltaLotto,
+        quantita_iniziale: deltaLotto,
+        prezzo_unitario:
+          opts.prezzoUnitario != null && Number.isFinite(opts.prezzoUnitario) ? opts.prezzoUnitario : undefined,
+        numero_documento: opts.numeroDocumento?.trim() || undefined,
+        fornitore: opts.fornitore?.trim() || undefined,
+        data: new Date().toISOString().slice(0, 10)
+      });
+    } catch {
+      // Il carico resta valido anche se i lotti non sono ancora nello schema.
+    }
+  }
+
   return {
     movementId: (mov as { id: string }).id,
     inventoryId: inv!.id,
-    giacenza
+    giacenza,
+    lottoInterno
   };
 }
 
@@ -150,11 +179,56 @@ export async function eseguiScaricoMagazzino(
     });
   }
 
+  await consumaLotti(pb, prodottoId, qty);
+
   return {
     movementId: (mov as { id: string }).id,
     inventoryId: inv!.id,
     giacenza
   };
+}
+
+/** Un annullo rimette i pezzi nei lotti che erano stati consumati. La giacenza storica senza lotto resta sul prodotto. */
+async function ripristinaLotti(pb: PocketBase, prodottoId: string, qty: number) {
+  try {
+    const lots = await pb.collection('inventory_lots').getFullList({
+      filter: `prodotto = "${prodottoId}"`,
+      sort: '-updated'
+    });
+    let left = qty;
+    for (const lot of lots) {
+      if (left <= 0) break;
+      const have = Number(lot.quantita) || 0;
+      const start = Number(lot.quantita_iniziale) || have;
+      const room = Math.max(0, start - have);
+      if (room <= 0) continue;
+      const put = Math.min(room, left);
+      await pb.collection('inventory_lots').update(lot.id, { quantita: have + put });
+      left -= put;
+    }
+  } catch {
+    // Nessun lotto registrato.
+  }
+}
+
+/** I pezzi escono dai lotti più vecchi che hanno ancora quantità. Lo storico senza lotto non si tocca. */
+async function consumaLotti(pb: PocketBase, prodottoId: string, qty: number) {
+  try {
+    const lots = await pb.collection('inventory_lots').getFullList({
+      filter: `prodotto = "${prodottoId}" && quantita > 0`,
+      sort: 'created'
+    });
+    let left = qty;
+    for (const lot of lots) {
+      if (left <= 0) break;
+      const have = Number(lot.quantita) || 0;
+      const take = Math.min(have, left);
+      await pb.collection('inventory_lots').update(lot.id, { quantita: have - take });
+      left -= take;
+    }
+  } catch {
+    // Nessun lotto registrato: la giacenza di prodotto è già stata aggiornata.
+  }
 }
 
 /**

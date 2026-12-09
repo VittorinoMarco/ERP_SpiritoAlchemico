@@ -1,6 +1,7 @@
 import type { RecordModel } from 'pocketbase';
 
 export type OrderStato = 'bozza' | 'confermato' | 'spedito' | 'consegnato' | 'completato' | 'annullato';
+export type OrderPagamento = 'da_incassare' | 'parziale' | 'pagato';
 export type OrderCanale = 'horeca' | 'ecommerce' | 'diretto';
 
 export interface Order extends RecordModel {
@@ -18,6 +19,10 @@ export interface Order extends RecordModel {
   ddt_numero?: string;
   /** false = vendita senza fattura: non entra nel fatturato. Assente o true = con fattura. */
   con_fattura?: boolean;
+  /** Indipendente dalla spedizione. Assente = da incassare. */
+  stato_pagamento?: OrderPagamento | string;
+  /** Agente senza accesso, gestito dall’admin. Non è un utente e non matura provvigione da solo. */
+  agente_esterno?: string;
 }
 
 export interface OrderItem extends RecordModel {
@@ -58,6 +63,25 @@ export const CANALE_BADGE_COLORS: Record<OrderCanale, string> = {
   ecommerce: 'bg-sky-100 text-sky-800',
   diretto: 'bg-violet-100 text-violet-800'
 };
+
+export const PAGAMENTO_STATI: OrderPagamento[] = ['da_incassare', 'parziale', 'pagato'];
+
+export const PAGAMENTO_LABELS: Record<OrderPagamento, string> = {
+  da_incassare: 'Da incassare',
+  parziale: 'Parziale',
+  pagato: 'Pagato'
+};
+
+export const PAGAMENTO_BADGE_COLORS: Record<OrderPagamento, string> = {
+  da_incassare: 'bg-amber-100 text-amber-900',
+  parziale: 'bg-orange-100 text-orange-900',
+  pagato: 'bg-emerald-100 text-emerald-800'
+};
+
+export function pagamentoOf(value?: string | null): OrderPagamento {
+  if (value === 'parziale' || value === 'pagato') return value;
+  return 'da_incassare';
+}
 
 export const STATO_STEPS: OrderStato[] = ['bozza', 'confermato', 'spedito', 'consegnato'];
 

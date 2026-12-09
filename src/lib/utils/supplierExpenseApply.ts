@@ -16,7 +16,8 @@ export async function registraAcquistoFornitoreConUscita(
     descrizione: string;
     note?: string;
     allegato?: File | null;
-    linee: { prodottoId: string; quantita: number }[];
+    fornitore?: string;
+    linee: { prodottoId: string; quantita: number; prezzoUnitario?: number }[];
   }
 ): Promise<{ expenseId: string; movementIds: string[] }> {
   const uid = (pb.authStore.model as { id?: string } | null)?.id;
@@ -28,7 +29,10 @@ export async function registraAcquistoFornitoreConUscita(
       prodottoId: line.prodottoId,
       quantita: line.quantita,
       causale: `Acquisto fornitore${params.numeroDocumento ? ` ${params.numeroDocumento}` : ''}`,
-      utenteId: uid
+      utenteId: uid,
+      prezzoUnitario: line.prezzoUnitario,
+      numeroDocumento: params.numeroDocumento,
+      fornitore: params.fornitore
     });
     movementIds.push(movementId);
   }

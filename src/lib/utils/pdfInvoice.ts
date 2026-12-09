@@ -53,8 +53,9 @@ export const PDF_PROFORMA_DISCLAIMER =
 
 export function generateInvoicePdf(
   invoice: InvoicePdfData,
-  company: CompanyData = DEFAULT_COMPANY
-): void {
+  company: CompanyData = DEFAULT_COMPANY,
+  options?: { download?: boolean }
+): Blob {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   let y = 20;
@@ -178,5 +179,7 @@ export function generateInvoicePdf(
   doc.setTextColor(120);
   doc.text(disclaimer, 20, 285, { maxWidth: pageW - 40 });
 
-  doc.save(`${filePrefix}_${invoice.numero_fattura}.pdf`);
+  const blob = doc.output('blob') as Blob;
+  if (options?.download !== false) doc.save(`${filePrefix}_${invoice.numero_fattura}.pdf`);
+  return blob;
 }

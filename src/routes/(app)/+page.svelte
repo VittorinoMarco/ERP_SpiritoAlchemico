@@ -7,7 +7,7 @@
   import { currentRole, currentUser } from '$lib/stores/auth';
   import { formatEuro, dayOf, ymdLocal } from '$lib/utils/format';
   import { isSottoScortaGiacenza } from '$lib/constants/inventory';
-  import { STATO_LABELS, STATO_BADGE_COLORS, type OrderStato } from '$lib/types/order';
+  import { STATO_LABELS, STATO_BADGE_COLORS, PAGAMENTO_LABELS, PAGAMENTO_BADGE_COLORS, pagamentoOf, type OrderStato } from '$lib/types/order';
   import { isFatturaContabile, isNonFatturato, sumTotale } from '$lib/utils/revenue';
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
   import KpiCard from '$lib/components/layout/KpiCard.svelte';
@@ -391,8 +391,13 @@
                   <span class="text-sm font-semibold">{o.numero_ordine ?? 'Ordine'}</span>
                   <span class="text-sm text-[#1A1A1A]">{o.expand?.cliente?.ragione_sociale ?? '—'}</span>
                   <span class="text-xs text-[#6B7280] sm:text-sm">{new Date(o.data_ordine).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
-                  <span class="w-fit rounded-full px-2.5 py-0.5 text-xs font-medium {STATO_BADGE_COLORS[o.stato as OrderStato] ?? 'bg-gray-100 text-gray-700'}">
-                    {STATO_LABELS[o.stato as OrderStato] ?? o.stato}
+                  <span class="flex flex-wrap gap-1.5">
+                    <span class="w-fit rounded-full px-2.5 py-0.5 text-xs font-medium {STATO_BADGE_COLORS[o.stato as OrderStato] ?? 'bg-gray-100 text-gray-700'}">
+                      {STATO_LABELS[o.stato as OrderStato] ?? o.stato}
+                    </span>
+                    <span class="w-fit rounded-full px-2.5 py-0.5 text-xs font-medium {PAGAMENTO_BADGE_COLORS[pagamentoOf(o.stato_pagamento)]}">
+                      {PAGAMENTO_LABELS[pagamentoOf(o.stato_pagamento)]}
+                    </span>
                   </span>
                   <span class="text-sm font-bold tabular-nums sm:text-right">{formatEuro(o.totale)}</span>
                 </a>

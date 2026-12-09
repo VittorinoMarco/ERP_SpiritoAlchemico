@@ -39,6 +39,7 @@
   let fatturaErr = '';
   let fatturaParsedNumero = '';
   let fatturaParsedData = '';
+  let fatturaParsedFornitore = '';
   let fatturaRows: (SupplierInvoiceLineParsed & { prodottoId: string })[] = [];
   let fatturaImponibile = '';
   let fatturaIva = '';
@@ -188,6 +189,7 @@
       });
       fatturaParsedNumero = p.numero_documento ?? '';
       fatturaParsedData = p.data_documento ?? today();
+      fatturaParsedFornitore = p.fornitore ?? '';
       fatturaRows = p.righe.map((r) => ({
         ...r,
         prodottoId: firstMatchProductId(r.descrizione, cat)
@@ -221,7 +223,11 @@
     const ivaOk = Number.isFinite(iva) && iva >= 0 ? iva : Math.round(imp * 0.22 * 100) / 100;
     const linee = fatturaRows
       .filter((r) => r.prodottoId && r.quantita > 0)
-      .map((r) => ({ prodottoId: r.prodottoId, quantita: Math.floor(Number(r.quantita)) }));
+      .map((r) => ({
+        prodottoId: r.prodottoId,
+        quantita: Math.floor(Number(r.quantita)),
+        prezzoUnitario: Number(r.prezzo_imponibile_unita) || undefined
+      }));
     if (linee.length === 0) {
       fatturaErr = 'Associa ogni riga a un prodotto in anagrafica.';
       return;
@@ -235,6 +241,7 @@
         ivaImporto: ivaOk,
         origine: 'fattura_fornitore',
         numeroDocumento: fatturaParsedNumero || undefined,
+        fornitore: fatturaParsedFornitore || undefined,
         descrizione: `Fattura fornitore${fatturaParsedNumero ? ` ${fatturaParsedNumero}` : ''}`,
         note: `Righe: ${fatturaRows.map((r) => r.descrizione).join('; ')}`.slice(0, 1900),
         allegato: pdf,

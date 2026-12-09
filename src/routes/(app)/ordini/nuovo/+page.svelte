@@ -333,7 +333,7 @@
   <div class="grid gap-5 xl:grid-cols-[1fr_360px] items-start fade-in">
     <div class="space-y-5 min-w-0">
       <!-- Cliente -->
-      <Card>
+      <Card className={clientOpen ? 'relative z-30' : ''}>
         <h2 class="text-sm font-semibold mb-3">1 · Cliente</h2>
         <div class="relative" bind:this={clientBox}>
           {#if selectedClient}
@@ -538,7 +538,7 @@
             </div>
             <p class="text-xs text-[#6B7280] mt-1.5">
               {conFattura
-                ? 'Poi proforma e fattura. La provvigione matura quando la fattura è pagata.'
+                ? 'Si emette solo la proforma. La fattura PDF, se arriva, si allega all’ordine.'
                 : 'Nessuna fattura. La provvigione matura alla consegna e la vendita resta nel non fatturato.'}
             </p>
           </div>
