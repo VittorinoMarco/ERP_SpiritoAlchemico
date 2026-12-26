@@ -5,6 +5,9 @@
  * cliente trovato per email o creato, magazzino e lotti scaricati.
  * Il numero dell'ordine resta quello del sito (SA-…), così non si importa due volte.
  * Si importano solo gli ordini creati dopo SITO_DAL: quelli vecchi non toccano le scorte.
+ *
+ * Al contrario, il negozio prende dal gestionale la disponibilità: solo sì o no.
+ * Su Supabase finisce un segnaposto (99 oppure 0), mai la quantità vera.
  */
 import { readFileSync } from 'node:fs';
 import { trova } from './flussi.js';
@@ -12,6 +15,8 @@ import { trova } from './flussi.js';
 const PAGATI = new Set(['paid', 'processing', 'shipped', 'delivered']);
 const ANNULLATI = new Set(['cancelled', 'refunded']);
 const IVA = 22;
+// Il negozio capisce solo un numero: questo vuol dire «disponibile» e basta.
+const DISPONIBILE = 99;
 const money = (n) => Math.round(Number(n) * 100) / 100;
 const euro = (cent) => money(Number(cent || 0) / 100);
 const netto = (lordo) => money(lordo / (1 + IVA / 100));
@@ -190,6 +195,39 @@ export function createShopSync({ pb, withPb, flows, ymdRome, chiavi, dal, log = 
     }
   }
 
+  /** Allinea il «disponibile / non disponibile» del negozio al magazzino. */
+  async function disponibilita() {
+    const [prodotti, giacenze] = await Promise.all([tutti('products'), tutti('inventory')]);
+    // Un magazzino letto vuoto è un errore di lettura, non quattro bottiglie esaurite.
+    if (!giacenze.length) return;
+    const testata = { apikey: chiavi.key, authorization: `Bearer ${chiavi.key}` };
+    const res = await fetch(`${chiavi.url}/rest/v1/products?select=slug,stock`, {
+      headers: testata,
+      signal: AbortSignal.timeout(20_000)
+    });
+    if (!res.ok) throw new Error(`Supabase ha risposto ${res.status} sulle bottiglie`);
+    for (const web of await res.json()) {
+      const esito = trova(prodotti, testo(web.slug).replace(/-/g, ' '), (p) => [p.nome]);
+      if (!esito.uno) {
+        segnala(web.slug, 'bottiglia del negozio senza corrispondenza nel gestionale: disponibilità non toccata');
+        continue;
+      }
+      const pezzi = giacenze
+        .filter((g) => g.prodotto === esito.uno.id)
+        .reduce((somma, g) => somma + Number(g.giacenza || 0), 0);
+      const stock = esito.uno.attivo !== false && pezzi > 0 ? DISPONIBILE : 0;
+      if (Number(web.stock) === stock) continue;
+      const scritto = await fetch(`${chiavi.url}/rest/v1/products?slug=eq.${encodeURIComponent(web.slug)}`, {
+        method: 'PATCH',
+        headers: { ...testata, 'content-type': 'application/json', prefer: 'return=minimal' },
+        body: JSON.stringify({ stock }),
+        signal: AbortSignal.timeout(20_000)
+      });
+      if (!scritto.ok) throw new Error(`Supabase ha risposto ${scritto.status} salvando ${web.slug}`);
+      log.log(`sito ${web.slug}: ${stock ? 'disponibile' : 'non disponibile'}`);
+    }
+  }
+
   let inCorso = false;
   return async function giro() {
     if (inCorso) return;
@@ -204,7 +242,13 @@ export function createShopSync({ pb, withPb, flows, ymdRome, chiavi, dal, log = 
         }
       }
     } catch (err) {
-      log.error('sito: sincronizzazione non riuscita:', err?.message || err);
+      log.error('sito: sincronizzazione ordini non riuscita:', err?.message || err);
+    }
+    // Dopo gli ordini, così conta anche la merce appena scaricata.
+    try {
+      await disponibilita();
+    } catch (err) {
+      log.error('sito: disponibilità non aggiornata:', err?.message || err);
     } finally {
       inCorso = false;
     }
