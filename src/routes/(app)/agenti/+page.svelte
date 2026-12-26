@@ -3,7 +3,7 @@
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
-  import { ymdLocal } from '$lib/utils/format';
+  import { ymdLocal, formatEuro } from '$lib/utils/format';
   import { onMount } from 'svelte';
   import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
@@ -83,9 +83,6 @@
     }
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   function commissionImponibileBase(c: AgentCommission): number {
     const t = Number((c as any).totale_ordine);
@@ -249,7 +246,7 @@
   <title>Agenti | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader titolo="Agenti e Provvigioni" sottotitolo="Solo chi entra con email e password. Chi non usa il gestionale sta in Agenti esterni. Gli importatori stanno in Agenti esteri.">
     <Button size="sm" onclick={() => goto('/register')}>
       <UserPlus class="h-4 w-4" /> Invita agente
@@ -288,47 +285,47 @@
         >
           <div class="flex items-start justify-between">
             <div>
-              <h2 class="text-lg font-bold text-[#1A1A1A]">{agentName(agent)}</h2>
-              <p class="text-sm text-[#6B7280] mt-0.5">{agent.email ?? '—'}</p>
+              <h2 class="text-lg font-medium text-ink">{agentName(agent)}</h2>
+              <p class="text-sm text-muted mt-0.5">{agent.email ?? '—'}</p>
             </div>
-            <ChevronRight class="h-5 w-5 text-[#9CA3AF]" />
+            <ChevronRight class="h-5 w-5 text-subtle" />
           </div>
           <div class="grid grid-cols-2 gap-3 mt-4">
             <div class="flex items-center gap-2">
-              <span class="h-8 w-8 rounded-xl bg-[#FFF3CD] flex items-center justify-center">
-                <Users class="h-4 w-4 text-[#9CA3AF]" />
+              <span class="h-8 w-8 rounded-xl bg-accent-soft flex items-center justify-center">
+                <Users class="h-4 w-4 text-subtle" />
               </span>
               <div>
-                <p class="text-xs text-[#6B7280]">Clienti</p>
-                <p class="text-sm font-bold text-[#1A1A1A]">{agent.nClienti}</p>
+                <p class="text-xs text-muted">Clienti</p>
+                <p class="text-sm font-medium text-ink">{agent.nClienti}</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <span class="h-8 w-8 rounded-xl bg-[#FFF3CD] flex items-center justify-center">
-                <ShoppingCart class="h-4 w-4 text-[#9CA3AF]" />
+              <span class="h-8 w-8 rounded-xl bg-accent-soft flex items-center justify-center">
+                <ShoppingCart class="h-4 w-4 text-subtle" />
               </span>
               <div>
-                <p class="text-xs text-[#6B7280]">Ordini mese</p>
-                <p class="text-sm font-bold text-[#1A1A1A]">{agent.ordiniMese}</p>
+                <p class="text-xs text-muted">Ordini mese</p>
+                <p class="text-sm font-medium text-ink">{agent.ordiniMese}</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <span class="h-8 w-8 rounded-xl bg-[#FFF3CD] flex items-center justify-center">
-                <Euro class="h-4 w-4 text-[#9CA3AF]" />
+              <span class="h-8 w-8 rounded-xl bg-accent-soft flex items-center justify-center">
+                <Euro class="h-4 w-4 text-subtle" />
               </span>
               <div>
-                <p class="text-xs text-[#6B7280]">Fatturato mese</p>
-                <p class="text-sm font-bold text-[#1A1A1A]">{formatEuro(agent.fatturatoMese)}</p>
-                <p class="text-[11px] text-[#6B7280]">Non fatt. {formatEuro(agent.nonFatturatoMese)}</p>
+                <p class="text-xs text-muted">Fatturato mese</p>
+                <p class="text-sm font-medium text-ink">{formatEuro(agent.fatturatoMese)}</p>
+                <p class="text-[11px] text-muted">Non fatt. {formatEuro(agent.nonFatturatoMese)}</p>
               </div>
             </div>
             <div class="flex items-center gap-2">
-              <span class="h-8 w-8 rounded-xl bg-[#FFF3CD] flex items-center justify-center">
-                <Percent class="h-4 w-4 text-[#9CA3AF]" />
+              <span class="h-8 w-8 rounded-xl bg-accent-soft flex items-center justify-center">
+                <Percent class="h-4 w-4 text-subtle" />
               </span>
               <div>
-                <p class="text-xs text-[#6B7280]">Provv. maturate</p>
-                <p class="text-sm font-bold text-[#F5D547]">{formatEuro(agent.provvigioniMaturate)}</p>
+                <p class="text-xs text-muted">Provv. maturate</p>
+                <p class="text-sm font-medium text-accent-strong">{formatEuro(agent.provvigioniMaturate)}</p>
               </div>
             </div>
           </div>
@@ -348,32 +345,32 @@
     <!-- Tab Provvigioni -->
     <Card>
       <div class="flex flex-wrap gap-4 mb-4">
-        <div class="rounded-2xl bg-[#FFF3CD] px-4 py-3">
-          <p class="text-xs text-[#6B7280]">Totale maturate</p>
-          <p class="text-2xl font-bold text-[#F5D547]">{formatEuro(totaleMaturateGlobale)}</p>
+        <div class="rounded-2xl bg-accent-soft px-4 py-3">
+          <p class="text-xs text-muted">Totale maturate</p>
+          <p class="text-2xl font-normal text-accent-strong">{formatEuro(totaleMaturateGlobale)}</p>
         </div>
         <div class="rounded-2xl bg-green-50 px-4 py-3">
-          <p class="text-xs text-[#6B7280]">Totale liquidate</p>
-          <p class="text-2xl font-bold text-green-600">{formatEuro(totaleLiquidateGlobale)}</p>
+          <p class="text-xs text-muted">Totale liquidate</p>
+          <p class="text-2xl font-normal text-ink">{formatEuro(totaleLiquidateGlobale)}</p>
         </div>
       </div>
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-black/5">
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Agente</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Ordine</th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Imponibile base</th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">%</th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Importo</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Stato</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Data</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">Agente</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">Ordine</th>
+              <th class="px-4 py-3 text-right text-xs font-medium text-muted">Imponibile base</th>
+              <th class="px-4 py-3 text-right text-xs font-medium text-muted">%</th>
+              <th class="px-4 py-3 text-right text-xs font-medium text-muted">Importo</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">Stato</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">Data</th>
             </tr>
           </thead>
           <tbody>
             {#each allCommissions as c}
               <tr
-                class="border-b border-black/5 last:border-0 hover:bg-[#FFFDE7] cursor-pointer"
+                class="border-b border-black/5 last:border-0 hover:bg-wash cursor-pointer"
                 onclick={() => {
                   if (!c.agente) return;
                   const ag = c.expand?.agente;
@@ -389,13 +386,13 @@
                   goto(`/agenti/${c.agente}`);
                 }}
               >
-                <td class="px-4 py-3 font-medium text-[#1A1A1A]">
+                <td class="px-4 py-3 font-medium text-ink">
                   {agentLabel(c.expand?.agente)}
                 </td>
-                <td class="px-4 py-3 text-[#6B7280]">{c.expand?.ordine?.numero_ordine ?? '—'}</td>
-                <td class="px-4 py-3 text-right text-[#6B7280]">{formatEuro(commissionImponibileBase(c))}</td>
-                <td class="px-4 py-3 text-right text-[#6B7280]">{c.percentuale ?? 0}%</td>
-                <td class="px-4 py-3 text-right font-bold text-[#1A1A1A]">{formatEuro(c.importo ?? 0)}</td>
+                <td class="px-4 py-3 text-muted">{c.expand?.ordine?.numero_ordine ?? '—'}</td>
+                <td class="px-4 py-3 text-right text-muted">{formatEuro(commissionImponibileBase(c))}</td>
+                <td class="px-4 py-3 text-right text-muted">{c.percentuale ?? 0}%</td>
+                <td class="px-4 py-3 text-right font-medium text-ink">{formatEuro(c.importo ?? 0)}</td>
                 <td class="px-4 py-3">
                   <span
                     class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {COMMISSION_STATO_BADGE[
@@ -405,7 +402,7 @@
                     {COMMISSION_STATO_LABELS[c.stato as CommissionStato]}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-[#6B7280]">
+                <td class="px-4 py-3 text-muted">
                   {c.stato === 'liquidata' && c.data_liquidazione
                     ? formatDate(c.data_liquidazione)
                     : formatDate(c.data_maturata)}
@@ -416,7 +413,7 @@
         </table>
       </div>
       {#if allCommissions.length === 0}
-        <p class="py-12 text-center text-sm text-[#6B7280]">Nessuna provvigione</p>
+        <p class="py-12 text-center text-sm text-muted">Nessuna provvigione</p>
       {/if}
     </Card>
   {/if}

@@ -264,10 +264,10 @@
   <title>Sistema | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in max-w-4xl">
+<div class="space-y-5 max-w-4xl">
   <button
     type="button"
-    class="inline-flex items-center gap-1 text-sm text-[#6B7280] hover:text-[#1A1A1A] transition-colors min-h-[44px]"
+    class="inline-flex items-center gap-1 text-sm text-muted hover:text-ink transition-colors min-h-[44px]"
     onclick={() => goto('/impostazioni')}
   >
     <ChevronLeft class="h-4 w-4" />
@@ -283,31 +283,31 @@
     {/if}
 
     <Card>
-      <h2 class="text-sm font-medium text-[#1A1A1A] mb-4 flex items-center gap-2">
+      <h2 class="text-sm font-medium text-ink mb-4 flex items-center gap-2">
         <Database class="h-4 w-4" />
         Info sistema
       </h2>
       {#if loadingInfo}
-        <p class="text-sm text-[#6B7280]">Caricamento...</p>
+        <p class="text-sm text-muted">Caricamento...</p>
       {:else}
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div class="rounded-2xl bg-black/5 p-4">
-            <p class="text-xs text-[#6B7280]">PocketBase</p>
+            <p class="text-xs text-muted">PocketBase</p>
             <p class="text-sm font-medium">{systemInfo.version}</p>
           </div>
           <div class="rounded-2xl bg-black/5 p-4">
-            <p class="text-xs text-[#6B7280]">Spazio disco</p>
+            <p class="text-xs text-muted">Spazio disco</p>
             <p class="text-sm font-medium">{systemInfo.diskSpace}</p>
           </div>
           <div class="rounded-2xl bg-black/5 p-4">
-            <p class="text-xs text-[#6B7280]">Record totale</p>
+            <p class="text-xs text-muted">Record totale</p>
             <p class="text-sm font-medium">
               {Object.values(systemInfo.recordCounts).reduce((a, b) => a + b, 0)}
             </p>
           </div>
         </div>
         <div class="mt-4">
-          <p class="text-xs font-medium text-[#6B7280] mb-2">Record per collection</p>
+          <p class="text-xs font-medium text-muted mb-2">Record per collection</p>
           <div class="flex flex-wrap gap-2">
             {#each Object.entries(systemInfo.recordCounts) as [col, count]}
               <span class="rounded-xl bg-black/5 px-3 py-1 text-xs">
@@ -330,17 +330,17 @@
     </Card>
 
     <Card>
-      <h2 class="text-sm font-medium text-[#1A1A1A] mb-4 flex items-center gap-2">
+      <h2 class="text-sm font-medium text-ink mb-4 flex items-center gap-2">
         <HardDrive class="h-4 w-4" />
         Backup PocketBase
       </h2>
-      <p class="text-sm text-[#6B7280] mb-4">
+      <p class="text-sm text-muted mb-4">
         Configura l'URL del server backup (es. <code class="bg-black/5 px-1 rounded">https://tuodominio.com/api</code>).
         Avvia con <code class="bg-black/5 px-1 rounded">node server/backup.js</code> e imposta BACKUP_API_SECRET se necessario.
       </p>
       <div class="space-y-4 mb-6">
         <div>
-          <label for="backup-url" class="block text-xs font-medium text-[#6B7280] mb-1">URL API Backup</label>
+          <label for="backup-url" class="block text-xs font-medium text-muted mb-1">URL API Backup</label>
           <input
             id="backup-url"
             type="url"
@@ -350,7 +350,7 @@
           />
         </div>
         <div>
-          <label for="backup-secret" class="block text-xs font-medium text-[#6B7280] mb-1">Secret (opzionale)</label>
+          <label for="backup-secret" class="block text-xs font-medium text-muted mb-1">Secret (opzionale)</label>
           <input
             id="backup-secret"
             type="password"
@@ -362,7 +362,7 @@
         <Button
           variant="primary"
           size="sm"
-          className="rounded-2xl !bg-[#1A1A1A]"
+          className="rounded-2xl !bg-navy"
           onclick={saveBackupConfig}
           disabled={saving}
         >
@@ -392,9 +392,9 @@
           </Button>
         </div>
         {#if loadingBackups}
-          <p class="text-sm text-[#6B7280]">Caricamento backup...</p>
+          <p class="text-sm text-muted">Caricamento backup...</p>
         {:else if backups.length === 0}
-          <p class="text-sm text-[#6B7280]">Nessun backup disponibile.</p>
+          <p class="text-sm text-muted">Nessun backup disponibile.</p>
         {:else}
           <div class="space-y-2">
             {#each backups as b (b.key)}
@@ -403,7 +403,7 @@
               >
                 <div>
                   <p class="text-sm font-medium">{b.key}</p>
-                  <p class="text-xs text-[#6B7280]">
+                  <p class="text-xs text-muted">
                     {formatBytes(b.size)} · {formatDate(b.modified)}
                   </p>
                 </div>
@@ -422,11 +422,11 @@
       </div>
 
       <div class="mt-6 pt-6 border-t border-black/5">
-        <h3 class="text-sm font-medium text-[#1A1A1A] mb-2 flex items-center gap-2">
+        <h3 class="text-sm font-medium text-ink mb-2 flex items-center gap-2">
           <Calendar class="h-4 w-4" />
           Backup automatico
         </h3>
-        <p class="text-sm text-[#6B7280] mb-4">
+        <p class="text-sm text-muted mb-4">
           Configura i backup schedulati dalla dashboard PocketBase: Settings → Backups.
         </p>
         {#if adminUrl}
@@ -434,7 +434,7 @@
             href={adminUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 text-sm font-medium text-[#1A1A1A] hover:text-[#F5D547] transition-colors"
+            class="inline-flex items-center gap-2 text-sm font-medium text-ink hover:text-accent-strong transition-colors"
           >
             <ExternalLink class="h-4 w-4" />
             Apri dashboard PocketBase
@@ -444,11 +444,11 @@
     </Card>
 
     <Card>
-      <h2 class="text-sm font-medium text-[#1A1A1A] mb-4 flex items-center gap-2">
+      <h2 class="text-sm font-medium text-ink mb-4 flex items-center gap-2">
         <FileDown class="h-4 w-4" />
         Export dati CSV
       </h2>
-      <p class="text-sm text-[#6B7280] mb-4">
+      <p class="text-sm text-muted mb-4">
         Esporta tutte le collection in un unico file CSV.
       </p>
       <Button
@@ -464,18 +464,18 @@
 
     {#if adminUrl}
       <Card>
-        <h2 class="text-sm font-medium text-[#1A1A1A] mb-4 flex items-center gap-2">
+        <h2 class="text-sm font-medium text-ink mb-4 flex items-center gap-2">
           <ExternalLink class="h-4 w-4" />
           PocketBase Admin
         </h2>
-        <p class="text-sm text-[#6B7280] mb-4">
+        <p class="text-sm text-muted mb-4">
           Accedi alla dashboard amministrativa per gestire collections, utenti e impostazioni.
         </p>
         <a
           href={adminUrl}
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex items-center gap-2 rounded-2xl bg-[#1A1A1A] text-white px-4 py-2.5 text-sm font-medium hover:bg-[#333] transition-colors"
+          class="inline-flex items-center gap-2 rounded-2xl bg-navy text-white px-4 py-2.5 text-sm font-medium hover:bg-navy transition-colors"
         >
           <ExternalLink class="h-4 w-4" />
           Apri dashboard
@@ -484,7 +484,7 @@
     {/if}
   {:else}
     <Card>
-      <p class="text-sm text-[#6B7280]">Solo gli amministratori possono accedere a questa sezione.</p>
+      <p class="text-sm text-muted">Solo gli amministratori possono accedere a questa sezione.</p>
     </Card>
   {/if}
 </div>

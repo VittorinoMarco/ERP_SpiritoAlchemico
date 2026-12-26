@@ -1,7 +1,7 @@
 <script lang="ts">
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
-  import { ymdLocal } from '$lib/utils/format';
+  import { ymdLocal, formatEuro } from '$lib/utils/format';
   import { onMount } from 'svelte';
   import { pb } from '$lib/pocketbase';
   import Card from '$lib/components/ui/Card.svelte';
@@ -78,9 +78,6 @@
     return a.email ?? '—';
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   $: filteredOrders = orders.filter((o) => {
     if (o.stato === 'bozza' || o.stato === 'annullato') return false;
@@ -234,7 +231,7 @@
         {
           label: 'Vendite',
           data: venditePerMese.length > 0 ? venditePerMese.map((v) => v.valore) : [0],
-          backgroundColor: venditePerMese.map((_, i) => (i % 2 === 0 ? '#F5D547' : '#E5E7EB')),
+          backgroundColor: venditePerMese.map((_, i) => (i === venditePerMese.length - 1 ? '#f2542d' : '#fbd3c6')),
           borderRadius: 6
         }
       ]
@@ -243,7 +240,7 @@
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: '#E5E7EB' }, beginAtZero: true }
+        y: { grid: { color: '#e4e8f1' }, beginAtZero: true }
       }
     }
   };
@@ -255,8 +252,8 @@
         {
           label: now.getFullYear().toString(),
           data: venditeAnnoCorrente,
-          borderColor: '#F5D547',
-          backgroundColor: confrontoView === 'area' ? 'rgba(245,213,71,0.2)' : 'transparent',
+          borderColor: '#f2542d',
+          backgroundColor: confrontoView === 'area' ? 'rgba(241,85,47,0.2)' : 'transparent',
           tension: 0.4,
           fill: confrontoView === 'area',
           borderWidth: 2,
@@ -265,7 +262,7 @@
         {
           label: (now.getFullYear() - 1).toString(),
           data: venditeAnnoPrecedente,
-          borderColor: '#9CA3AF',
+          borderColor: '#666b80',
           backgroundColor: confrontoView === 'area' ? 'rgba(156,163,175,0.1)' : 'transparent',
           tension: 0.4,
           fill: confrontoView === 'area',
@@ -278,7 +275,7 @@
       plugins: { legend: { position: 'bottom' as const } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: '#E5E7EB' }, beginAtZero: true }
+        y: { grid: { color: '#e4e8f1' }, beginAtZero: true }
       }
     }
   };
@@ -290,13 +287,13 @@
         {
           label: now.getFullYear().toString(),
           data: venditeAnnoCorrente,
-          backgroundColor: '#F5D547',
+          backgroundColor: '#f2542d',
           borderRadius: 6
         },
         {
           label: (now.getFullYear() - 1).toString(),
           data: venditeAnnoPrecedente,
-          backgroundColor: '#E5E7EB',
+          backgroundColor: '#e4e8f1',
           borderRadius: 6
         }
       ]
@@ -305,7 +302,7 @@
       plugins: { legend: { position: 'bottom' as const } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: '#E5E7EB' }, beginAtZero: true }
+        y: { grid: { color: '#e4e8f1' }, beginAtZero: true }
       }
     }
   };
@@ -316,7 +313,7 @@
       datasets: [
         {
           data: venditePerCanale.length > 0 ? venditePerCanale.map((v) => v.valore) : [1],
-          backgroundColor: ['#F5D547', '#1A1A1A', '#9CA3AF'],
+          backgroundColor: ['#f2542d', '#25214c', '#666b80'],
           borderWidth: 0
         }
       ]
@@ -345,8 +342,8 @@
         {
           label: 'Vendite',
           data: venditePerMese.map((v) => v.valore),
-          borderColor: '#F5D547',
-          backgroundColor: 'rgba(245,213,71,0.1)',
+          borderColor: '#f2542d',
+          backgroundColor: 'rgba(241,85,47,0.1)',
           tension: 0.4,
           fill: true,
           borderWidth: 2,
@@ -358,7 +355,7 @@
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: '#E5E7EB' }, beginAtZero: true }
+        y: { grid: { color: '#e4e8f1' }, beginAtZero: true }
       }
     }
   };
@@ -459,8 +456,8 @@
   <title>Analytics | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
-  <PageHeader titolo="Analytics" sottotitolo="Vendite, canali e agenti nel periodo selezionato." />
+<div class="space-y-5">
+  <PageHeader titolo="Numeri" sottotitolo="Vendite, canali e agenti nel periodo selezionato." />
 
   <Card className="!p-4">
     <div class="grid grid-cols-2 lg:flex lg:flex-wrap lg:items-center gap-3">
@@ -485,14 +482,244 @@
     <Spinner />
   {:else}
     <div class="analytics-bento">
-      <!-- 1. AI Assistant -->
-      <Card className="lg:col-span-2 bg-gradient-to-br from-green-50 to-white">
+
+      <!-- 2. Vendite Totali -->
+      <Card>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-medium text-ink">Vendite Totali</h2>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg text-muted hover:bg-black/5"
+            onclick={exportVenditeTotali}
+            aria-label="Esporta CSV"
+          >
+            <Download class="h-4 w-4" />
+          </button>
+        </div>
+        <p class="text-4xl font-normal text-ink">{formatEuro(totaleVendite)}</p>
+        <p class="mt-2 mb-4 text-sm text-muted">
+          Fatturato {formatEuro(fatturato)} · Non fatturato {formatEuro(nonFatturato)}
+        </p>
+        <div class="h-40">
+          <BarChart config={venditeTotaliBarConfig} />
+        </div>
+      </Card>
+
+      <!-- 3. Confronto Fatturato -->
+      <Card className="lg:col-span-2">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-medium text-ink">Confronto ordinato</h2>
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              class="rounded-full px-2.5 py-1 text-xs font-medium {confrontoView === 'bar'
+                ? 'bg-accent text-white'
+                : 'bg-line text-muted'}"
+              onclick={() => (confrontoView = 'bar')}
+            >
+              Barre
+            </button>
+            <button
+              type="button"
+              class="rounded-full px-2.5 py-1 text-xs font-medium {confrontoView === 'line'
+                ? 'bg-accent text-white'
+                : 'bg-line text-muted'}"
+              onclick={() => (confrontoView = 'line')}
+            >
+              Linee
+            </button>
+            <button
+              type="button"
+              class="rounded-full px-2.5 py-1 text-xs font-medium {confrontoView === 'area'
+                ? 'bg-accent text-white'
+                : 'bg-line text-muted'}"
+              onclick={() => (confrontoView = 'area')}
+            >
+              Area
+            </button>
+            <button
+              type="button"
+              class="p-1.5 rounded-lg text-muted hover:bg-black/5 ml-1"
+              onclick={exportConfronto}
+              aria-label="Esporta CSV"
+            >
+              <Download class="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+        <p class="text-2xl font-normal {variazionePercentuale >= 0 ? 'text-green-600' : 'text-accent-strong'} mb-4">
+          {variazionePercentuale >= 0 ? '+' : ''}{variazionePercentuale.toFixed(1)}% vs anno precedente
+        </p>
+        <div class="h-48">
+          {#if confrontoView === 'bar'}
+            <BarChart config={confrontoBarConfig} />
+          {:else}
+            <LineChart config={confrontoChartConfig} />
+          {/if}
+        </div>
+      </Card>
+
+      <!-- 4. Vendite per Canale -->
+      <Card>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-medium text-ink">Vendite per Canale</h2>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg text-muted hover:bg-black/5"
+            onclick={exportCanale}
+            aria-label="Esporta CSV"
+          >
+            <Download class="h-4 w-4" />
+          </button>
+        </div>
+        <div class="h-48">
+          <DonutChart config={canaleDonutConfig} />
+        </div>
+      </Card>
+
+      <!-- 5. Top Prodotti -->
+      <Card>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-medium text-ink">Top Prodotti</h2>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg text-muted hover:bg-black/5"
+            onclick={exportTopProdotti}
+            aria-label="Esporta CSV"
+          >
+            <Download class="h-4 w-4" />
+          </button>
+        </div>
+        <div class="space-y-2">
+          {#each topProdotti as p}
+            {@const maxVal = topProdotti[0]?.fatturato ?? 1}
+            {@const pct = maxVal > 0 ? (p.fatturato / maxVal) * 100 : 0}
+            <div>
+              <div class="flex justify-between text-xs mb-0.5">
+                <span class="font-medium text-ink truncate">{p.nome}</span>
+                <span class="text-muted">{formatEuro(p.fatturato)}</span>
+              </div>
+              <div class="h-2 rounded-full bg-line overflow-hidden">
+                <div
+                  class="h-full rounded-full bg-accent transition-all"
+                  style="width: {pct}%"
+                ></div>
+              </div>
+            </div>
+          {/each}
+        </div>
+        {#if topProdotti.length === 0}
+          <p class="py-8 text-center text-sm text-muted">Nessun dato</p>
+        {/if}
+      </Card>
+
+      <!-- 6. Top Agenti -->
+      <Card>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-medium text-ink">Top Agenti</h2>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg text-muted hover:bg-black/5"
+            onclick={exportTopAgenti}
+            aria-label="Esporta CSV"
+          >
+            <Download class="h-4 w-4" />
+          </button>
+        </div>
+        <div class="space-y-3">
+          {#each topAgenti as a, i}
+            <div class="flex items-center gap-3">
+              <span
+                class="h-8 w-8 rounded-full bg-navy text-white flex items-center justify-center text-xs font-medium"
+              >
+                {i + 1}
+              </span>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-ink truncate">{a.nome}</p>
+                <p class="text-xs text-muted">{formatEuro(a.fatturato)} · {a.ordini} ordini</p>
+              </div>
+            </div>
+          {/each}
+        </div>
+        {#if topAgenti.length === 0}
+          <p class="py-8 text-center text-sm text-muted">Nessun dato</p>
+        {/if}
+      </Card>
+
+      <!-- 7. Sales Trend -->
+      <Card>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-sm font-medium text-ink">Sales Trend</h2>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg text-muted hover:bg-black/5"
+            onclick={exportSalesTrend}
+            aria-label="Esporta CSV"
+          >
+            <Download class="h-4 w-4" />
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mb-4 text-xs">
+          <div class="rounded-xl bg-accent-soft p-2">
+            <p class="text-muted">Data points</p>
+            <p class="font-medium text-ink">{salesTrendStats.count}</p>
+          </div>
+          <div class="rounded-xl bg-accent-soft p-2">
+            <p class="text-muted">Min</p>
+            <p class="font-medium text-ink">{formatEuro(salesTrendStats.min)}</p>
+          </div>
+          <div class="rounded-xl bg-accent-soft p-2">
+            <p class="text-muted">Max</p>
+            <p class="font-medium text-ink">{formatEuro(salesTrendStats.max)}</p>
+          </div>
+          <div class="rounded-xl bg-accent-soft p-2">
+            <p class="text-muted">Media</p>
+            <p class="font-medium text-ink">{formatEuro(salesTrendStats.media)}</p>
+          </div>
+        </div>
+        <div class="h-36">
+          <LineChart config={salesTrendLineConfig} />
+        </div>
+      </Card>
+
+      <!-- 8. Top Clienti -->
+      <Card>
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-medium text-ink">Top Clienti</h2>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg text-muted hover:bg-black/5"
+            onclick={exportTopClienti}
+            aria-label="Esporta CSV"
+          >
+            <Download class="h-4 w-4" />
+          </button>
+        </div>
+        <div class="space-y-2">
+          {#each topClienti as c}
+            <div class="flex items-center justify-between py-2 border-b border-black/5 last:border-0">
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-ink truncate">{c.nome}</p>
+                <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium bg-line text-muted">
+                  {TIPO_LABELS[c.tipo as keyof typeof TIPO_LABELS] ?? c.tipo}
+                </span>
+              </div>
+              <span class="text-sm font-medium text-ink flex-shrink-0 ml-2">{formatEuro(c.fatturato)}</span>
+            </div>
+          {/each}
+        </div>
+        {#if topClienti.length === 0}
+          <p class="py-8 text-center text-sm text-muted">Nessun dato</p>
+        {/if}
+      </Card>
+          <!-- Analisi scritta, dopo i numeri -->
+      <Card className="md:col-span-2 xl:col-span-4">
         <div class="flex items-center justify-between mb-4 gap-2 flex-wrap">
           <div class="flex items-center gap-2">
             <div class="h-9 w-9 rounded-xl bg-green-100 flex items-center justify-center">
               <Bot class="h-5 w-5 text-green-700" />
             </div>
-            <h2 class="text-sm font-medium text-[#1A1A1A]">AI Assistant (dati)</h2>
+            <h2 class="text-sm font-medium text-ink">AI Assistant (dati)</h2>
           </div>
           <a
             href="/assistente"
@@ -501,7 +728,7 @@
             Apri chat Assistente →
           </a>
         </div>
-        <p class="text-xs text-[#6B7280] mb-3">
+        <p class="text-xs text-muted mb-3">
           Qui l’AI analizza i numeri caricati in questa pagina. Per domande libere con storico conversazioni usa la pagina Assistente.
         </p>
         {#if $settingsStore.openaiApiKey}
@@ -519,252 +746,22 @@
               </Button>
             </div>
             {#if aiError}
-              <p class="text-sm text-rose-600">{aiError}</p>
+              <p class="text-sm text-accent-strong">{aiError}</p>
             {/if}
             {#if aiResponse}
               <div class="rounded-2xl bg-white/80 p-4 text-sm">
-                <p class="font-medium text-[#1A1A1A] mb-2">Summary</p>
-                <div class="text-[#6B7280] whitespace-pre-wrap">{aiResponse}</div>
+                <p class="font-medium text-ink mb-2">Summary</p>
+                <div class="text-muted whitespace-pre-wrap">{aiResponse}</div>
               </div>
             {/if}
           </div>
         {:else}
-          <p class="text-sm text-[#6B7280] py-4">
-            Configura la chiave API OpenAI in <a href="/impostazioni" class="text-[#F5D547] underline">Impostazioni</a> per
+          <p class="text-sm text-muted py-4">
+            Configura la chiave API OpenAI in <a href="/impostazioni" class="text-accent-strong underline">Impostazioni</a> per
             abilitare l'AI Assistant.
           </p>
         {/if}
       </Card>
-
-      <!-- 2. Vendite Totali -->
-      <Card>
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Vendite Totali</h2>
-          <button
-            type="button"
-            class="p-1.5 rounded-lg text-[#6B7280] hover:bg-black/5"
-            onclick={exportVenditeTotali}
-            aria-label="Esporta CSV"
-          >
-            <Download class="h-4 w-4" />
-          </button>
-        </div>
-        <p class="text-4xl font-bold text-[#1A1A1A]">{formatEuro(totaleVendite)}</p>
-        <p class="mt-2 mb-4 text-sm text-[#6B7280]">
-          Fatturato {formatEuro(fatturato)} · Non fatturato {formatEuro(nonFatturato)}
-        </p>
-        <div class="h-40">
-          <BarChart config={venditeTotaliBarConfig} />
-        </div>
-      </Card>
-
-      <!-- 3. Confronto Fatturato -->
-      <Card className="lg:col-span-2">
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Confronto ordinato</h2>
-          <div class="flex items-center gap-1">
-            <button
-              type="button"
-              class="rounded-full px-2.5 py-1 text-xs font-medium {confrontoView === 'bar'
-                ? 'bg-[#F5D547] text-[#1A1A1A]'
-                : 'bg-[#E5E7EB] text-[#6B7280]'}"
-              onclick={() => (confrontoView = 'bar')}
-            >
-              Barre
-            </button>
-            <button
-              type="button"
-              class="rounded-full px-2.5 py-1 text-xs font-medium {confrontoView === 'line'
-                ? 'bg-[#F5D547] text-[#1A1A1A]'
-                : 'bg-[#E5E7EB] text-[#6B7280]'}"
-              onclick={() => (confrontoView = 'line')}
-            >
-              Linee
-            </button>
-            <button
-              type="button"
-              class="rounded-full px-2.5 py-1 text-xs font-medium {confrontoView === 'area'
-                ? 'bg-[#F5D547] text-[#1A1A1A]'
-                : 'bg-[#E5E7EB] text-[#6B7280]'}"
-              onclick={() => (confrontoView = 'area')}
-            >
-              Area
-            </button>
-            <button
-              type="button"
-              class="p-1.5 rounded-lg text-[#6B7280] hover:bg-black/5 ml-1"
-              onclick={exportConfronto}
-              aria-label="Esporta CSV"
-            >
-              <Download class="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        <p class="text-2xl font-bold {variazionePercentuale >= 0 ? 'text-green-600' : 'text-rose-600'} mb-4">
-          {variazionePercentuale >= 0 ? '+' : ''}{variazionePercentuale.toFixed(1)}% vs anno precedente
-        </p>
-        <div class="h-48">
-          {#if confrontoView === 'bar'}
-            <BarChart config={confrontoBarConfig} />
-          {:else}
-            <LineChart config={confrontoChartConfig} />
-          {/if}
-        </div>
-      </Card>
-
-      <!-- 4. Vendite per Canale -->
-      <Card>
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Vendite per Canale</h2>
-          <button
-            type="button"
-            class="p-1.5 rounded-lg text-[#6B7280] hover:bg-black/5"
-            onclick={exportCanale}
-            aria-label="Esporta CSV"
-          >
-            <Download class="h-4 w-4" />
-          </button>
-        </div>
-        <div class="h-48">
-          <DonutChart config={canaleDonutConfig} />
-        </div>
-      </Card>
-
-      <!-- 5. Top Prodotti -->
-      <Card>
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Top Prodotti</h2>
-          <button
-            type="button"
-            class="p-1.5 rounded-lg text-[#6B7280] hover:bg-black/5"
-            onclick={exportTopProdotti}
-            aria-label="Esporta CSV"
-          >
-            <Download class="h-4 w-4" />
-          </button>
-        </div>
-        <div class="space-y-2">
-          {#each topProdotti as p}
-            {@const maxVal = topProdotti[0]?.fatturato ?? 1}
-            {@const pct = maxVal > 0 ? (p.fatturato / maxVal) * 100 : 0}
-            <div>
-              <div class="flex justify-between text-xs mb-0.5">
-                <span class="font-medium text-[#1A1A1A] truncate">{p.nome}</span>
-                <span class="text-[#6B7280]">{formatEuro(p.fatturato)}</span>
-              </div>
-              <div class="h-2 rounded-full bg-[#E5E7EB] overflow-hidden">
-                <div
-                  class="h-full rounded-full bg-[#F5D547] transition-all"
-                  style="width: {pct}%"
-                ></div>
-              </div>
-            </div>
-          {/each}
-        </div>
-        {#if topProdotti.length === 0}
-          <p class="py-8 text-center text-sm text-[#6B7280]">Nessun dato</p>
-        {/if}
-      </Card>
-
-      <!-- 6. Top Agenti -->
-      <Card>
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Top Agenti</h2>
-          <button
-            type="button"
-            class="p-1.5 rounded-lg text-[#6B7280] hover:bg-black/5"
-            onclick={exportTopAgenti}
-            aria-label="Esporta CSV"
-          >
-            <Download class="h-4 w-4" />
-          </button>
-        </div>
-        <div class="space-y-3">
-          {#each topAgenti as a, i}
-            <div class="flex items-center gap-3">
-              <span
-                class="h-8 w-8 rounded-full bg-[#1A1A1A] text-white flex items-center justify-center text-xs font-medium"
-              >
-                {i + 1}
-              </span>
-              <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-[#1A1A1A] truncate">{a.nome}</p>
-                <p class="text-xs text-[#6B7280]">{formatEuro(a.fatturato)} · {a.ordini} ordini</p>
-              </div>
-            </div>
-          {/each}
-        </div>
-        {#if topAgenti.length === 0}
-          <p class="py-8 text-center text-sm text-[#6B7280]">Nessun dato</p>
-        {/if}
-      </Card>
-
-      <!-- 7. Sales Trend -->
-      <Card>
-        <div class="flex items-center justify-between mb-2">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Sales Trend</h2>
-          <button
-            type="button"
-            class="p-1.5 rounded-lg text-[#6B7280] hover:bg-black/5"
-            onclick={exportSalesTrend}
-            aria-label="Esporta CSV"
-          >
-            <Download class="h-4 w-4" />
-          </button>
-        </div>
-        <div class="grid grid-cols-2 gap-2 mb-4 text-xs">
-          <div class="rounded-xl bg-[#FFF3CD] p-2">
-            <p class="text-[#6B7280]">Data points</p>
-            <p class="font-bold text-[#1A1A1A]">{salesTrendStats.count}</p>
-          </div>
-          <div class="rounded-xl bg-[#FFF3CD] p-2">
-            <p class="text-[#6B7280]">Min</p>
-            <p class="font-bold text-[#1A1A1A]">{formatEuro(salesTrendStats.min)}</p>
-          </div>
-          <div class="rounded-xl bg-[#FFF3CD] p-2">
-            <p class="text-[#6B7280]">Max</p>
-            <p class="font-bold text-[#1A1A1A]">{formatEuro(salesTrendStats.max)}</p>
-          </div>
-          <div class="rounded-xl bg-[#FFF3CD] p-2">
-            <p class="text-[#6B7280]">Media</p>
-            <p class="font-bold text-[#1A1A1A]">{formatEuro(salesTrendStats.media)}</p>
-          </div>
-        </div>
-        <div class="h-36">
-          <LineChart config={salesTrendLineConfig} />
-        </div>
-      </Card>
-
-      <!-- 8. Top Clienti -->
-      <Card>
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Top Clienti</h2>
-          <button
-            type="button"
-            class="p-1.5 rounded-lg text-[#6B7280] hover:bg-black/5"
-            onclick={exportTopClienti}
-            aria-label="Esporta CSV"
-          >
-            <Download class="h-4 w-4" />
-          </button>
-        </div>
-        <div class="space-y-2">
-          {#each topClienti as c}
-            <div class="flex items-center justify-between py-2 border-b border-black/5 last:border-0">
-              <div class="min-w-0">
-                <p class="text-sm font-medium text-[#1A1A1A] truncate">{c.nome}</p>
-                <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium bg-[#E5E7EB] text-[#6B7280]">
-                  {TIPO_LABELS[c.tipo as keyof typeof TIPO_LABELS] ?? c.tipo}
-                </span>
-              </div>
-              <span class="text-sm font-bold text-[#1A1A1A] flex-shrink-0 ml-2">{formatEuro(c.fatturato)}</span>
-            </div>
-          {/each}
-        </div>
-        {#if topClienti.length === 0}
-          <p class="py-8 text-center text-sm text-[#6B7280]">Nessun dato</p>
-        {/if}
-      </Card>
-    </div>
+</div>
   {/if}
 </div>

@@ -185,7 +185,7 @@
   <title>Task | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader titolo="Task" sottotitolo="Gestione compiti (solo amministratori)">
     <div class="inline-flex rounded-2xl bg-white/80 border border-black/[0.06] p-1" role="tablist" aria-label="Vista">
       {#each [
@@ -200,8 +200,8 @@
           aria-selected={view === v.id}
           aria-label={v.label}
           class="h-10 px-3 rounded-xl text-sm font-medium inline-flex items-center gap-1.5 transition-colors {view === v.id
-            ? 'bg-[#1A1A1A] text-white'
-            : 'text-[#6B7280] hover:text-[#1A1A1A]'}"
+            ? 'bg-navy text-white'
+            : 'text-muted hover:text-ink'}"
           onclick={() => (view = v.id as typeof view)}
         >
           <svelte:component this={v.icon} class="h-4 w-4" /><span class="hidden sm:inline">{v.label}</span>
@@ -229,14 +229,14 @@
     <Spinner />
   {:else}
     {#if error}
-      <p class="text-sm text-rose-600">{error}</p>
+      <p class="text-sm text-accent-strong">{error}</p>
     {/if}
 
     <!-- Filtri comuni -->
     <Card className="!p-4">
       <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-3 items-end text-sm">
         <div>
-          <label class="block text-xs text-[#6B7280] mb-1" for="fp">Priorità</label>
+          <label class="block text-xs text-muted mb-1" for="fp">Priorità</label>
           <select
             id="fp"
             class="field w-full sm:w-auto"
@@ -250,7 +250,7 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs text-[#6B7280] mb-1" for="fa">Assegnatario</label>
+          <label class="block text-xs text-muted mb-1" for="fa">Assegnatario</label>
           <select
             id="fa"
             class="field w-full sm:w-auto sm:min-w-[140px]"
@@ -265,7 +265,7 @@
         </div>
         {#if view === 'list'}
           <div>
-            <label class="block text-xs text-[#6B7280] mb-1" for="lg">Raggruppa per</label>
+            <label class="block text-xs text-muted mb-1" for="lg">Raggruppa per</label>
             <select id="lg" class="field w-auto" bind:value={listGroup}>
               <option value="priorita">Priorità</option>
               <option value="stato">Stato</option>
@@ -294,7 +294,7 @@
                   class="w-full text-left rounded-2xl bg-white hover:shadow-md border border-black/[0.05] px-3.5 py-3 transition-all min-h-[44px]"
                   onclick={() => goto(`/tasks/${t.id}`)}
                 >
-                  <p class="text-sm font-medium text-[#1A1A1A] line-clamp-2">{t.titolo}</p>
+                  <p class="text-sm font-medium text-ink line-clamp-2">{t.titolo}</p>
                   <div class="flex flex-wrap gap-1 mt-1">
                     <span
                       class="text-[10px] px-1.5 py-0.5 rounded-full {TASK_PRIORITA_BADGE[
@@ -304,18 +304,18 @@
                       {TASK_PRIORITA_LABELS[t.priorita as AdminTaskPriorita]}
                     </span>
                   </div>
-                  <p class="text-[10px] text-[#6B7280] mt-1 flex items-center gap-1">
+                  <p class="text-[10px] text-muted mt-1 flex items-center gap-1">
                     <User class="h-3 w-3" />{userLabel(t)}
                   </p>
                 </button>
               {:else}
-                <p class="text-xs text-[#9CA3AF] text-center py-6">Nessuna task</p>
+                <p class="text-xs text-subtle text-center py-6">Nessuna task</p>
               {/each}
             </div>
           </div>
         {/each}
       </div>
-      <p class="text-xs text-[#6B7280]">
+      <p class="text-xs text-muted">
         Apri una task per cambiare stato in dettaglio. Le task in «Annullato» non sono in board; usate la lista.
       </p>
     {:else if view === 'list'}
@@ -323,7 +323,7 @@
         {#each listGrouped as grp}
           {#if grp.items.length}
             <div>
-              <h2 class="text-sm font-semibold text-[#1A1A1A] mb-2">{grp.key}</h2>
+              <h2 class="text-sm font-semibold text-ink mb-2">{grp.key}</h2>
               <div class="space-y-2">
                 {#each grp.items as t}
                   <button
@@ -331,8 +331,8 @@
                     class="w-full flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-black/[0.05] bg-white px-4 py-3 text-left hover:shadow-md transition-all min-h-[44px]"
                     onclick={() => goto(`/tasks/${t.id}`)}
                   >
-                    <span class="font-medium text-[#1A1A1A]">{t.titolo}</span>
-                    <span class="text-xs text-[#6B7280]">{TASK_STATO_LABELS[t.stato as AdminTaskStato]}</span>
+                    <span class="font-medium text-ink">{t.titolo}</span>
+                    <span class="text-xs text-muted">{TASK_STATO_LABELS[t.stato as AdminTaskStato]}</span>
                     <span
                       class="text-[10px] px-2 py-0.5 rounded-full {TASK_PRIORITA_BADGE[
                         t.priorita as AdminTaskPriorita
@@ -340,7 +340,7 @@
                     >
                       {TASK_PRIORITA_LABELS[t.priorita as AdminTaskPriorita]}
                     </span>
-                    <span class="text-xs text-[#6B7280]">{userLabel(t)} · {fmtDate(t.scadenza)}</span>
+                    <span class="text-xs text-muted">{userLabel(t)} · {fmtDate(t.scadenza)}</span>
                   </button>
                 {/each}
               </div>
@@ -352,21 +352,21 @@
       <Card>
         <h2 class="text-sm font-semibold mb-4">Timeline (inizio / scadenza)</h2>
         {#if timelineRows.length === 0}
-          <p class="text-sm text-[#6B7280]">Nessuna task con date. Imposta inizio o scadenza nel dettaglio.</p>
+          <p class="text-sm text-muted">Nessuna task con date. Imposta inizio o scadenza nel dettaglio.</p>
         {:else}
-          <div class="relative space-y-4 pl-4 border-l-2 border-[#F5D547]/60">
+          <div class="relative space-y-4 pl-4 border-l-2 border-accent/60">
             {#each timelineRows as t}
               <div class="relative">
                 <span
-                  class="absolute -left-[21px] top-1.5 h-3 w-3 rounded-full bg-[#F5D547] border-2 border-white"
+                  class="absolute -left-[21px] top-1.5 h-3 w-3 rounded-full bg-accent border-2 border-white"
                 ></span>
                 <button
                   type="button"
-                  class="w-full text-left rounded-xl bg-[#F9FAFB] px-3 py-2 hover:bg-[#FFF3CD] transition-colors"
+                  class="w-full text-left rounded-xl bg-wash px-3 py-2 hover:bg-accent-soft transition-colors"
                   onclick={() => goto(`/tasks/${t.id}`)}
                 >
-                  <p class="font-medium text-[#1A1A1A]">{t.titolo}</p>
-                  <p class="text-xs text-[#6B7280]">
+                  <p class="font-medium text-ink">{t.titolo}</p>
+                  <p class="text-xs text-muted">
                     {t.inizio ? `Inizio ${fmtDate(t.inizio)}` : ''}
                     {t.inizio && t.scadenza ? ' · ' : ''}
                     {t.scadenza ? `Scadenza ${fmtDate(t.scadenza)}` : ''}
@@ -410,7 +410,7 @@
             →
           </Button>
         </div>
-        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-xs font-medium text-[#6B7280] mb-1">
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] sm:text-xs font-medium text-muted mb-1">
           {#each ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'] as w}
             <div>{w}</div>
           {/each}
@@ -423,14 +423,14 @@
             {@const day = i + 1}
             {@const dayTasks = tasksOnDay(day)}
             <div
-              class="min-h-[72px] sm:min-h-[88px] rounded-lg border border-black/5 bg-[#FAFAF9] p-1 text-left"
+              class="min-h-[72px] sm:min-h-[88px] rounded-lg border border-black/5 bg-wash p-1 text-left"
             >
-              <span class="text-[10px] sm:text-xs font-medium text-[#1A1A1A]">{day}</span>
+              <span class="text-[10px] sm:text-xs font-medium text-ink">{day}</span>
               <div class="mt-1 space-y-0.5 max-h-[52px] sm:max-h-[64px] overflow-y-auto scrollbar-hide">
                 {#each dayTasks as t}
                   <button
                     type="button"
-                    class="block w-full truncate rounded px-0.5 text-[9px] sm:text-[10px] text-left bg-[#FFF3CD] text-[#1A1A1A]"
+                    class="block w-full truncate rounded px-0.5 text-[9px] sm:text-[10px] text-left bg-accent-soft text-ink"
                     onclick={() => goto(`/tasks/${t.id}`)}
                   >
                     {t.titolo}

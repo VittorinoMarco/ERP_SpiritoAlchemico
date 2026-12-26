@@ -14,6 +14,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PocketBase from 'pocketbase';
+import { Chiarimento, createFlows, flowTools } from './flussi.js';
+import { chiaviSito, createShopSync } from './sito.js';
 
 loadFallbackEnv();
 
@@ -46,26 +48,34 @@ const ALLOWED_REDIRECT_HOSTS = new Set([
 ]);
 
 const INSTRUCTIONS = [
-  'ERP Spirito Alchemico su PocketBase di produzione.',
-  'Puoi elencare, leggere, creare, aggiornare ed eliminare record di tutte le collection operative.',
-  'Per creare un agente o un altro utente usa create_user: non esiste un invito email, l’account nasce subito e la password ti viene restituita una volta sola.',
-  'Una vendita senza fattura è un ordine con con_fattura false. Non creare proforma né fattura per quell’ordine. La provvigione matura alla consegna.',
-  'Una vendita con fattura (con_fattura true, il default) segue proforma e poi fattura. La provvigione matura solo quando la fattura è pagata.',
-  'con_fattura si cambia solo mentre l’ordine è in bozza.',
-  'orders.stato è la spedizione: bozza, confermato, spedito, consegnato, annullato. orders.stato_pagamento è il pagamento, indipendente: da_incassare, parziale, pagato. Cambiare il pagamento non muove il magazzino e non crea la provvigione.',
-  'Il CRM è la collection crm_contatti. tipo: ristorante, contatto, agente, distributore, sommelier, persona_di_spicco. stato: da_contattare, da_chiamare, contattato, in_trattativa, acquisito, non_interessato. Ristorante e distributore richiedono ragione_sociale.',
-  'Per acquisire un prospect imposta stato acquisito su crm_contatti. Il connettore crea il cliente una sola volta e compila il campo cliente: ristorante e contatto diventano horeca, il distributore resta distributore. Sommelier, agente e persona di spicco diventano cliente solo se hanno una ragione sociale. Non creare il cliente a mano.',
-  'La fatturazione ai clienti è sospesa. Puoi creare solo una proforma. La fattura, la ricevuta o un altro PDF si allegano all’ordine con attach_order_file. Per leggere un file già allegato, anche la proforma, usa get_order_file.',
-  'Colella ha una giacenza sua. spedisci_a_colella scala il magazzino nostro e carica lui. registra_vendita_colella scala solo la sua giacenza, di solito senza fattura e senza provvigione. Il prezzo si imposta con imposta_prezzo_colella.',
-  'Chi usa il gestionale è un utente: create_user, con email e password. Chi non vuole entrare non è un utente e non va messo sotto la mail aziendale. In Italia si crea con crea_agente_esterno, solo nome, città e note. Un importatore estero si crea con crea_agente_estero, con il paese, sempre senza email e senza password. Per queste schede usa spedisci_ad_agente, registra_vendita_agente e imposta_prezzo_agente. Se arriva un ordine vero, collega orders.agente_esterno. Non creano provvigione da soli. Colella non è una di queste schede: usa gli strumenti Colella.',
-  'Il costo di una bottiglia sta sul lotto, non sul prodotto. Quando l’utente incolla una fattura fornitore, leggi le righe e chiama carica_fattura_fornitore. Usa il prezzo unitario senza IVA se la fattura mostra entrambi. Abbina per SKU o per nome esatto. Se un prodotto o un prezzo non è chiaro, non inventarlo e non chiamare lo strumento: chiedi. Lo strumento non crea la spesa: l’uscita resta a parte.',
-  'Una spesa senza fattura e senza scontrino è una expenses con documento nessuno. documento può essere fattura, scontrino o nessuno.',
-  'Per eliminare un record passa confirm esattamente DELETE.',
-  'I filtri usano la sintassi PocketBase, per esempio ragione_sociale ~ "Bar".',
-  'Non inventare id: leggili prima con list_records o get_record.',
-  'Le collection di sistema che iniziano con _ non sono esposte.',
-  'Le scritture sono reali e immediate.'
-].join(' ');
+  'ERP Spirito Alchemico su PocketBase di produzione. Le scritture sono reali e immediate. Rispondi in italiano.',
+  '',
+  'COME FARE LE COSE (usa sempre lo strumento dedicato):',
+  '- Trovare qualcosa per nome: cerca.',
+  '- Registrare un ordine o una vendita: crea_ordine, in una sola chiamata (cliente o nuovo_cliente, righe, venditore, con_fattura, conferma).',
+  '- Confermare, spedire, consegnare o annullare: cambia_stato_ordine.',
+  '- Nuovo cliente senza ordine: crea_cliente. Cambiare chi lo segue: assegna_agente_cliente.',
+  '- Merce arrivata, rotta, omaggiata o contata: movimenta_magazzino. Fattura fornitore incollata: carica_fattura_fornitore.',
+  '- Nuova bottiglia: crea_prodotto.',
+  '',
+  'CHI È CHI:',
+  '- agente = utente con email e password, entra nel gestionale, segue clienti e matura provvigioni. Si crea con create_user.',
+  '- agente_esterno = scheda senza accesso (in Italia: crea_agente_esterno; importatore estero con paese: crea_agente_estero). Non segue clienti nel campo agente e non matura provvigioni. Su un ordine si indica con venditore tipo agente_esterno. La sua merce in conto si gestisce con spedisci_ad_agente, registra_vendita_agente, imposta_prezzo_agente.',
+  '- Colella non è un agente: ha una giacenza sua. spedisci_a_colella, registra_vendita_colella, imposta_prezzo_colella.',
+  '- cliente = chi compra. Un prospect del CRM (crm_contatti) non è ancora un cliente: impostando stato acquisito il cliente si crea da solo, non crearlo a mano.',
+  '',
+  'QUANDO CHIEDERE: se uno strumento risponde con dei candidati, o manca un dato che non puoi sapere (quale agente, quale bottiglia, quanto costa), chiedi all’utente. Non inventare e non forzare con crea_comunque, forza_giacenza o ripeti senza il suo sì.',
+  'conferma: true solo se la vendita è certa; altrimenti lascia la bozza e dillo.',
+  '',
+  'REGOLE:',
+  '- Prezzi sempre IVA esclusa.',
+  '- con_fattura false = vendita senza fattura: niente proforma, la provvigione matura alla consegna. Con fattura la provvigione matura quando la fattura è pagata. Si cambia solo in bozza.',
+  '- orders.stato è la spedizione; orders.stato_pagamento (da_incassare, parziale, pagato) è indipendente, si cambia con update_record e non muove il magazzino.',
+  '- La fatturazione ai clienti è sospesa: si crea solo la proforma. PDF di fattura o ricevuta si allegano con attach_order_file e si leggono con get_order_file.',
+  '- Il costo di una bottiglia sta sul lotto. Per la fattura fornitore usa il prezzo unitario senza IVA e abbina per SKU o nome esatto. Lo strumento non crea la spesa: l’uscita (expenses) resta a parte; documento fattura, scontrino o nessuno.',
+  '- CRM, collection crm_contatti: tipo ristorante, contatto, agente, distributore, sommelier, persona_di_spicco; stato da_contattare, da_chiamare, contattato, in_trattativa, acquisito, non_interessato. Ristorante e distributore richiedono ragione_sociale.',
+  '- Per eliminare passa confirm esattamente DELETE, solo se l’utente lo ha chiesto. I filtri usano la sintassi PocketBase, per esempio ragione_sociale ~ "Bar". Non inventare id.'
+].join('\n');
 
 function loadFallbackEnv() {
   const path = resolve(dirname(fileURLToPath(import.meta.url)), '../.env.local');
@@ -214,6 +224,7 @@ function pbError(err) {
 }
 
 const tools = [
+  ...flowTools,
   {
     name: 'list_collections',
     description: 'Elenca le collection dell’ERP e i campi. Usala prima di scrivere, per conoscere nomi e tipi.',
@@ -276,7 +287,7 @@ const tools = [
   {
     name: 'create_record',
     description:
-      'Crea un record. Per gli utenti usa create_user. Un ordine senza con_fattura nasce con fattura. con_fattura false è una vendita senza fattura: non creare invoices per quell’ordine.',
+      'Crea un record in una collection generica (spese, note, task, CRM, proforma). Ordini, clienti, bottiglie, movimenti e utenti hanno i loro strumenti: qui vengono rifiutati.',
     readOnly: false,
     inputSchema: {
       type: 'object',
@@ -520,6 +531,17 @@ const tools = [
     }
   }
 ];
+
+const flows = createFlows({ pb, withPb, consumeLots, nextLotNumber, formatLotto, ymdRome, publicUrl: PUBLIC_URL });
+const FLOW_HANDLERS = {
+  cerca: flows.cerca,
+  crea_ordine: flows.creaOrdine,
+  cambia_stato_ordine: flows.cambiaStato,
+  crea_cliente: flows.creaCliente,
+  assegna_agente_cliente: flows.assegnaAgente,
+  movimenta_magazzino: flows.movimenta,
+  crea_prodotto: flows.creaProdotto
+};
 
 const RUOLI = new Set(['admin', 'agente', 'magazziniere']);
 
@@ -1170,6 +1192,7 @@ async function assertFatturaConsentita(data) {
 async function callTool(name, args) {
   const a = args || {};
   try {
+    if (Object.hasOwn(FLOW_HANDLERS, name)) return ok(await FLOW_HANDLERS[name](a));
     if (name === 'list_collections') {
       const list = await collections();
       return ok(list.map((c) => ({ name: c.name, type: c.type, fields: fieldSummary(c) })));
@@ -1199,11 +1222,8 @@ async function callTool(name, args) {
       await assertCollection(a.collection);
       if (!a.data || typeof a.data !== 'object' || Array.isArray(a.data)) throw new Error('data deve essere un oggetto');
       if (a.collection === 'users') return ok(await createUser(a.data));
-      if (a.collection === 'orders' && a.data.con_fattura == null) a.data.con_fattura = true;
-      if (a.collection === 'orders' && a.data.stato_pagamento == null) a.data.stato_pagamento = 'da_incassare';
-      if (a.collection === 'orders' && a.data.stato_pagamento != null && !['da_incassare', 'parziale', 'pagato'].includes(a.data.stato_pagamento)) {
-        throw new Error('stato_pagamento deve essere da_incassare, parziale o pagato');
-      }
+      const rifiuto = await flows.guardia('create', a.collection, a.data);
+      if (rifiuto) throw new Error(rifiuto);
       if (a.collection === 'invoices') {
         if (a.data.tipo == null) a.data.tipo = 'proforma';
         assertNoFatturaCliente(a.data);
@@ -1231,6 +1251,7 @@ async function callTool(name, args) {
         return ok(row);
       }
       const row = await withPb(() => pb.collection(a.collection).create(a.data));
+      if (a.collection === 'order_items') await flows.ricalcolaOrdine(row.ordine);
       return ok(row);
     }
     if (name === 'update_record') {
@@ -1250,6 +1271,8 @@ async function callTool(name, args) {
         assertNoFatturaCliente(a.data);
         if (a.data.ordine) await assertFatturaConsentita(a.data);
       }
+      const rifiuto = await flows.guardia('update', a.collection, a.data, a.id);
+      if (rifiuto) throw new Error(rifiuto);
       if (a.collection === 'colella_movimenti') {
         throw new Error('Usa spedisci_a_colella o registra_vendita_colella, così la giacenza resta allineata.');
       }
@@ -1278,6 +1301,7 @@ async function callTool(name, args) {
         return ok(row);
       }
       const row = await withPb(() => pb.collection(a.collection).update(a.id, a.data));
+      if (a.collection === 'order_items') await flows.ricalcolaOrdine(row.ordine);
       return ok(row);
     }
     if (name === 'list_order_files') return ok(await listOrderFiles(a.ordine));
@@ -1300,11 +1324,22 @@ async function callTool(name, args) {
       await assertCollection(a.collection);
       if (a.confirm !== 'DELETE') throw new Error('Per eliminare, confirm deve essere esattamente DELETE');
       if (!/^[A-Za-z0-9]{1,50}$/.test(a.id || '')) throw new Error('Id non valido');
+      const rifiuto = await flows.guardia('delete', a.collection, null, a.id);
+      if (rifiuto) throw new Error(rifiuto);
+      const riga = a.collection === 'order_items' ? await withPb(() => pb.collection('order_items').getOne(a.id)) : null;
+      if (a.collection === 'orders') {
+        const righe = await withPb(() => pb.collection('order_items').getFullList({ filter: `ordine = "${a.id}"` }));
+        for (const r of righe) await withPb(() => pb.collection('order_items').delete(r.id));
+      }
       await withPb(() => pb.collection(a.collection).delete(a.id));
+      if (riga) await flows.ricalcolaOrdine(riga.ordine);
       return ok({ deleted: true, collection: a.collection, id: a.id });
     }
     return fail(`Tool sconosciuto: ${name}`);
   } catch (err) {
+    if (err instanceof Chiarimento) {
+      return fail(`NON SCRITTO. ${err.message}${err.candidati?.length ? `\n${clip(err.candidati)}` : ''}`);
+    }
     console.error('tool', name, err?.status || '', err?.message || err);
     return fail(pbError(err));
   }
@@ -1334,7 +1369,7 @@ async function handleRpc(msg) {
     return rpcResult(id, {
       protocolVersion,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: 'spirito-alchemico-erp', version: '1.0.0' },
+      serverInfo: { name: 'spirito-alchemico-erp', version: '2.0.0' },
       instructions: INSTRUCTIONS
     });
   }
@@ -1356,7 +1391,8 @@ async function handleRpc(msg) {
   return rpcError(id ?? null, -32601, `Metodo non gestito: ${method}`);
 }
 
-function readBody(req, limit = 1_000_000) {
+// Il limite copre un PDF allegato in base64 (nginx ne accetta fino a 10 MB).
+function readBody(req, limit = 11_000_000) {
   return new Promise((resolveBody, reject) => {
     const chunks = [];
     let size = 0;
@@ -1626,4 +1662,21 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`MCP in ascolto su ${HOST}:${PORT} → ${MCP_URL}`);
+  avviaSito();
 });
+
+/** Ordini del sito: parte solo se sono impostati il file delle chiavi e la data di partenza. */
+function avviaSito() {
+  const file = process.env.SITO_ENV_FILE;
+  const dal = process.env.SITO_DAL;
+  if (!file || !dal) return;
+  try {
+    if (Number.isNaN(Date.parse(dal))) throw new Error('SITO_DAL non è una data');
+    const giro = createShopSync({ pb, withPb, flows, ymdRome, chiavi: chiaviSito(file), dal });
+    setInterval(giro, 2 * 60_000).unref();
+    setTimeout(giro, 5_000).unref();
+    console.log(`Ordini del sito: importo quelli creati dal ${dal}`);
+  } catch (err) {
+    console.error('Ordini del sito non attivi:', err.message);
+  }
+}

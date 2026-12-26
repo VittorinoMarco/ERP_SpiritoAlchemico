@@ -15,7 +15,7 @@
 
 <div class="space-y-1.5">
   {#if label}
-    <label for={id} class="block text-sm font-medium text-[#1A1A1A]">
+    <label for={id} class="block text-sm font-medium text-ink">
       {label}
       {#if required}<span class="text-rose-500" aria-hidden="true">*</span>{/if}
     </label>
@@ -36,8 +36,8 @@
   />
 
   {#if error}
-    <p id={`${id}-error`} class="text-xs text-rose-600">{error}</p>
+    <p id={`${id}-error`} class="text-xs text-accent-strong">{error}</p>
   {:else if hint}
-    <p class="text-xs text-[#9CA3AF]">{hint}</p>
+    <p class="text-xs text-subtle">{hint}</p>
   {/if}
 </div>

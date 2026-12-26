@@ -13,8 +13,8 @@
 
   Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip, Legend);
 
-  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
-  Chart.defaults.color = '#6B7280';
+  Chart.defaults.font.family = "Urbanist, Poppins, system-ui, sans-serif";
+  Chart.defaults.color = '#666b80';
 
   export let config: Omit<ChartConfiguration<'bar'>, 'type'>;
 

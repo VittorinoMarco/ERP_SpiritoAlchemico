@@ -1,73 +1,58 @@
 import {
-  LayoutDashboard,
-  ShoppingCart,
-  Contact,
+  House,
+  ShoppingBag,
   Users,
   UserCircle,
-  UserRound,
-  Globe,
   FileText,
   Package,
   Boxes,
   Store,
   Wallet,
-  BarChart2,
+  ChartColumn,
   Kanban,
   StickyNote,
   Sparkles,
   Activity,
   Settings,
-  UserPlus
+  UserPlus,
+  Contact,
+  UserRound,
+  Globe
 } from 'lucide-svelte';
 import type { Role } from '$lib/stores/auth';
-
-export type NavGroupId = 'panoramica' | 'vendite' | 'catalogo' | 'finanza' | 'lavoro' | 'strumenti';
 
 export type NavItem = {
   id: string;
   label: string;
-  /** Etichetta breve per la bottom nav mobile */
+  /** Etichetta breve per la barra in basso */
   short?: string;
   href: string;
-  icon: typeof LayoutDashboard;
-  group: NavGroupId;
+  icon: typeof House;
   roles: Role[];
+  /** Pagina raggiunta dalle schede di un'altra voce: non compare nei menu. */
+  parent?: string;
 };
-
-export const NAV_GROUPS: { id: NavGroupId; label: string }[] = [
-  { id: 'panoramica', label: 'Panoramica' },
-  { id: 'vendite', label: 'Vendite' },
-  { id: 'catalogo', label: 'Prodotti & Magazzino' },
-  { id: 'finanza', label: 'Finanza' },
-  { id: 'lavoro', label: 'Lavoro' },
-  { id: 'strumenti', label: 'Strumenti' }
-];
 
 const ALL: Role[] = ['admin', 'agente', 'magazziniere'];
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', href: '/', icon: LayoutDashboard, group: 'panoramica', roles: ALL },
-
-  { id: 'ordini', label: 'Ordini', href: '/ordini', icon: ShoppingCart, group: 'vendite', roles: ['admin', 'agente'] },
-  { id: 'crm', label: 'CRM', short: 'CRM', href: '/crm', icon: Contact, group: 'vendite', roles: ['admin', 'agente'] },
-  { id: 'clienti', label: 'Clienti', href: '/clienti', icon: Users, group: 'vendite', roles: ['admin', 'agente'] },
-  { id: 'agenti', label: 'Agenti', href: '/agenti', icon: UserCircle, group: 'vendite', roles: ['admin'] },
-  { id: 'agenti-esterni', label: 'Agenti esterni', short: 'Esterni', href: '/agenti-esterni', icon: UserRound, group: 'vendite', roles: ['admin'] },
-  { id: 'agenti-esteri', label: 'Agenti esteri', short: 'Esteri', href: '/agenti-esteri', icon: Globe, group: 'vendite', roles: ['admin'] },
-  { id: 'fatture', label: 'Fatture', href: '/fatture', icon: FileText, group: 'vendite', roles: ['admin'] },
-
-  { id: 'prodotti', label: 'Prodotti', href: '/prodotti', icon: Package, group: 'catalogo', roles: ['admin'] },
-  { id: 'magazzino', label: 'Magazzino', href: '/magazzino', icon: Boxes, group: 'catalogo', roles: ['admin', 'magazziniere'] },
-  { id: 'colella', label: 'Colella', href: '/colella', icon: Store, group: 'catalogo', roles: ['admin', 'magazziniere'] },
-
-  { id: 'uscite', label: 'Uscite', href: '/uscite', icon: Wallet, group: 'finanza', roles: ['admin'] },
-  { id: 'analytics', label: 'Analytics', href: '/analytics', icon: BarChart2, group: 'finanza', roles: ['admin'] },
-
-  { id: 'tasks', label: 'Task', href: '/tasks', icon: Kanban, group: 'lavoro', roles: ['admin'] },
-  { id: 'note', label: 'Note', href: '/note', icon: StickyNote, group: 'lavoro', roles: ['admin'] },
-
-  { id: 'assistente', label: 'Assistente AI', short: 'Assistente', href: '/assistente', icon: Sparkles, group: 'strumenti', roles: ALL },
-  { id: 'attivita', label: 'Attività', href: '/attivita', icon: Activity, group: 'strumenti', roles: ALL }
+  { id: 'dashboard', label: 'Home', href: '/', icon: House, roles: ALL },
+  { id: 'ordini', label: 'Ordini', href: '/ordini', icon: ShoppingBag, roles: ['admin', 'agente'] },
+  { id: 'clienti', label: 'Clienti', href: '/clienti', icon: Users, roles: ['admin', 'agente'] },
+  { id: 'crm', label: 'CRM', href: '/crm', icon: Contact, roles: ['admin', 'agente'], parent: 'clienti' },
+  { id: 'magazzino', label: 'Magazzino', short: 'Scorte', href: '/magazzino', icon: Boxes, roles: ['admin', 'magazziniere'] },
+  { id: 'prodotti', label: 'Prodotti', href: '/prodotti', icon: Package, roles: ['admin'] },
+  { id: 'agenti', label: 'Agenti', href: '/agenti', icon: UserCircle, roles: ['admin'] },
+  { id: 'agenti-esterni', label: 'Agenti esterni', href: '/agenti-esterni', icon: UserRound, roles: ['admin'], parent: 'agenti' },
+  { id: 'agenti-esteri', label: 'Importatori', href: '/agenti-esteri', icon: Globe, roles: ['admin'], parent: 'agenti' },
+  { id: 'colella', label: 'Colella', href: '/colella', icon: Store, roles: ['admin', 'magazziniere'], parent: 'agenti' },
+  { id: 'uscite', label: 'Uscite', href: '/uscite', icon: Wallet, roles: ['admin'] },
+  { id: 'analytics', label: 'Numeri', href: '/analytics', icon: ChartColumn, roles: ['admin'] },
+  { id: 'fatture', label: 'Proforme', href: '/fatture', icon: FileText, roles: ['admin'] },
+  { id: 'tasks', label: 'Task', href: '/tasks', icon: Kanban, roles: ['admin'] },
+  { id: 'note', label: 'Note', href: '/note', icon: StickyNote, roles: ['admin'] },
+  { id: 'assistente', label: 'Assistente', href: '/assistente', icon: Sparkles, roles: ALL },
+  { id: 'attivita', label: 'Attività', href: '/attivita', icon: Activity, roles: ALL }
 ];
 
 export const SETTINGS_ITEM: NavItem = {
@@ -75,34 +60,30 @@ export const SETTINGS_ITEM: NavItem = {
   label: 'Impostazioni',
   href: '/impostazioni',
   icon: Settings,
-  group: 'strumenti',
   roles: ALL
 };
 
 export const INVITE_ITEM: NavItem = {
   id: 'utenti',
-  label: 'Invita utente',
+  label: 'Nuovo utente',
   href: '/register',
   icon: UserPlus,
-  group: 'strumenti',
   roles: ['admin']
 };
 
-/** Voci in cima al menu. */
-export const PRIMARY_IDS: Record<Role, string[]> = {
-  admin: ['dashboard', 'ordini', 'crm', 'clienti', 'fatture', 'magazzino'],
-  agente: ['dashboard', 'ordini', 'crm', 'clienti'],
-  magazziniere: ['dashboard', 'magazzino']
+/** Barra laterale su computer; il resto sta in «Altro». */
+export const RAIL_IDS: Record<Role, string[]> = {
+  admin: ['dashboard', 'ordini', 'clienti', 'magazzino', 'prodotti', 'agenti', 'uscite', 'analytics'],
+  agente: ['dashboard', 'ordini', 'clienti', 'assistente'],
+  magazziniere: ['dashboard', 'magazzino', 'colella', 'assistente']
 };
 
-/** Seconda fascia, sempre scritta. Il resto sta sotto «Altro». */
-export const MORE_IDS: Record<Role, string[]> = {
-  admin: ['colella', 'agenti', 'agenti-esterni', 'agenti-esteri', 'prodotti', 'uscite', 'analytics'],
-  agente: [],
-  magazziniere: ['colella']
+/** Barra in basso sul telefono: due voci, il tasto +, una voce e il menu. */
+export const TAB_IDS: Record<Role, string[]> = {
+  admin: ['dashboard', 'ordini', 'clienti'],
+  agente: ['dashboard', 'ordini', 'clienti'],
+  magazziniere: ['dashboard', 'magazzino', 'colella']
 };
-
-export const MOBILE_PRIMARY = PRIMARY_IDS;
 
 export function itemsForRole(role: Role | null): NavItem[] {
   if (!role) return [];
@@ -124,6 +105,14 @@ export function matchNavItem(pathname: string): NavItem | null {
   return best;
 }
 
+/** Voce da accendere nel menu: le pagine a schede accendono la voce madre, se il ruolo la vede. */
+export function activeNavId(pathname: string, visible: string[]): string {
+  const item = matchNavItem(pathname);
+  if (!item) return '';
+  if (visible.includes(item.id)) return item.id;
+  return item.parent ?? item.id;
+}
+
 /** Guard centralizzato: quali ruoli possono aprire un percorso. */
 export function canAccess(role: Role | null, pathname: string): boolean {
   if (!role) return false;
@@ -131,4 +120,26 @@ export function canAccess(role: Role | null, pathname: string): boolean {
   // Percorsi non mappati (404 ecc.): lasciamo passare, ci pensa la pagina di errore
   if (!item) return true;
   return item.roles.includes(role);
+}
+
+export type SectionTab = { id: string; label: string; href: string; hint: string; roles: Role[] };
+
+/** Schede in cima alle pagine elenco: stessa famiglia, significato scritto chiaro. */
+export const SECTIONS: SectionTab[][] = [
+  [
+    { id: 'clienti', label: 'Clienti', href: '/clienti', hint: 'Chi compra già. Solo questi si possono scegliere in un ordine.', roles: ['admin', 'agente'] },
+    { id: 'crm', label: 'Da acquisire', href: '/crm', hint: 'Contatti ancora da convincere. Quando diventano «Acquisito» passano tra i clienti.', roles: ['admin', 'agente'] }
+  ],
+  [
+    { id: 'agenti', label: 'Con accesso', href: '/agenti', hint: 'Entrano nel gestionale con la loro email e maturano provvigioni.', roles: ['admin'] },
+    { id: 'agenti-esterni', label: 'Esterni', href: '/agenti-esterni', hint: 'Agenti in Italia senza accesso: la loro merce e le loro vendite le segni tu.', roles: ['admin'] },
+    { id: 'agenti-esteri', label: 'Importatori', href: '/agenti-esteri', hint: 'Importatori all’estero, senza accesso: merce e vendite le segni tu.', roles: ['admin'] },
+    { id: 'colella', label: 'Colella', href: '/colella', hint: 'Deposito di Colella: ha una giacenza sua.', roles: ['admin', 'magazziniere'] }
+  ]
+];
+
+export function sectionFor(pathname: string, role: Role | null): SectionTab[] {
+  if (!role) return [];
+  const group = SECTIONS.find((tabs) => tabs.some((t) => t.href === pathname));
+  return group?.filter((t) => t.roles.includes(role)) ?? [];
 }

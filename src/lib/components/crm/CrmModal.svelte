@@ -233,7 +233,7 @@
 
     <div class="grid gap-5 sm:grid-cols-2">
       <div class="space-y-1.5">
-        <label for="crm_tipo" class="block text-sm font-medium text-[#1A1A1A]">Tipo</label>
+        <label for="crm_tipo" class="block text-sm font-medium text-ink">Tipo</label>
         <select id="crm_tipo" bind:value={tipo} class="field w-full">
           {#each TIPI as value}
             <option {value}>{TIPO_LABELS[value]}</option>
@@ -241,7 +241,7 @@
         </select>
       </div>
       <div class="space-y-1.5">
-        <label for="crm_stato" class="block text-sm font-medium text-[#1A1A1A]">Stato</label>
+        <label for="crm_stato" class="block text-sm font-medium text-ink">Stato</label>
         <select id="crm_stato" bind:value={stato} class="field w-full">
           {#each STATI as value}
             <option {value}>{STATO_LABELS[value]}</option>
@@ -252,7 +252,7 @@
 
     {#if isAdmin}
       <div class="space-y-1.5">
-        <label for="crm_agente" class="block text-sm font-medium text-[#1A1A1A]">Agente assegnato</label>
+        <label for="crm_agente" class="block text-sm font-medium text-ink">Agente assegnato</label>
         <select id="crm_agente" bind:value={agente} class="field w-full">
           <option value="">Nessun agente</option>
           {#each agents as a}
@@ -264,7 +264,7 @@
 
     <div class="grid gap-5 sm:grid-cols-2">
       <div class="space-y-1.5">
-        <label for="crm_fonte" class="block text-sm font-medium text-[#1A1A1A]">Fonte</label>
+        <label for="crm_fonte" class="block text-sm font-medium text-ink">Fonte</label>
         <select id="crm_fonte" bind:value={fonte} class="field w-full">
           <option value="">Non indicata</option>
           {#each FONTI as value}
@@ -304,7 +304,7 @@
     </div>
 
     <div class="space-y-1.5">
-      <label for="crm_indirizzo" class="block text-sm font-medium text-[#1A1A1A]">Indirizzo</label>
+      <label for="crm_indirizzo" class="block text-sm font-medium text-ink">Indirizzo</label>
       <input id="crm_indirizzo" type="text" bind:value={indirizzo} placeholder="Via, numero civico" class="field w-full" />
     </div>
 
@@ -323,21 +323,21 @@
 
     {#if showOrgs}
       <fieldset class="space-y-2">
-        <legend class="block text-sm font-medium text-[#1A1A1A]">Organizzazioni</legend>
-        <p class="text-xs text-[#6B7280]">
+        <legend class="block text-sm font-medium text-ink">Organizzazioni</legend>
+        <p class="text-xs text-muted">
           Collega la persona a un ristorante o a un distributore, ad esempio il sommelier di un locale o l’agente di un distributore.
         </p>
         {#if orgChoices.length === 0}
-          <p class="text-sm text-[#6B7280]">Nessuna organizzazione in CRM. Crea prima il ristorante o il distributore.</p>
+          <p class="text-sm text-muted">Nessuna organizzazione in CRM. Crea prima il ristorante o il distributore.</p>
         {:else}
           <div class="max-h-40 space-y-2 overflow-y-auto rounded-2xl border border-black/[0.07] bg-white/80 p-3">
             {#each orgChoices as org}
-              <label class="flex items-center gap-2 text-sm text-[#1A1A1A]">
+              <label class="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="checkbox"
                   checked={selectedOrgs.includes(org.id)}
                   onchange={() => toggleOrg(org.id)}
-                  class="rounded border-black/20 text-[#F5D547] focus:ring-[#F5D547]"
+                  class="rounded border-black/20 text-accent-strong focus:ring-accent"
                 />
                 {org.label}
               </label>
@@ -348,12 +348,12 @@
     {/if}
 
     <div>
-      <label for="crm_note" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Note</label>
+      <label for="crm_note" class="block text-sm font-medium text-ink mb-1.5">Note</label>
       <textarea id="crm_note" bind:value={note} rows="3" class="field w-full" placeholder="Note sul contatto"></textarea>
     </div>
 
     {#if errors.submit}
-      <p class="text-xs text-rose-600">{errors.submit}</p>
+      <p class="text-xs text-accent-strong">{errors.submit}</p>
     {/if}
 
     <div class="flex justify-end gap-3 pt-2">

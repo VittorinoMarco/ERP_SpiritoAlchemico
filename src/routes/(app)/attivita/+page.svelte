@@ -53,8 +53,8 @@
   };
 
   const AZIONE_COLORS: Record<string, string> = {
-    creato: 'bg-[#F5D547] text-[#1A1A1A]',
-    ordine_creato: 'bg-[#F5D547] text-[#1A1A1A]',
+    creato: 'bg-accent text-white',
+    ordine_creato: 'bg-accent text-white',
     confermato: 'bg-green-100 text-green-700',
     stato_cambiato: 'bg-blue-100 text-blue-700',
     fattura_generata: 'bg-purple-100 text-purple-700',
@@ -164,12 +164,12 @@
   <title>Registro Attività | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader titolo="Registro Attività" sottotitolo={$currentRole === 'admin' ? 'Cronologia delle operazioni di tutti gli utenti.' : 'Le tue operazioni recenti.'} />
 
   <Card>
     <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3 mb-6">
-      <div class="hidden sm:flex items-center gap-2 text-sm text-[#6B7280]">
+      <div class="hidden sm:flex items-center gap-2 text-sm text-muted">
         <Filter class="h-4 w-4" />
         Filtri
       </div>
@@ -222,11 +222,11 @@
               <Card className="flex-1 min-w-0 !p-4 !rounded-3xl">
                 <div class="flex items-start justify-between gap-4">
                   <div>
-                    <p class="text-sm font-medium text-[#1A1A1A]">
+                    <p class="text-sm font-medium text-ink">
                       <span class="font-semibold">{userLabel(activity)}</span>
-                      <span class="text-[#6B7280]"> {actionText(activity)}</span>
+                      <span class="text-muted"> {actionText(activity)}</span>
                     </p>
-                    <p class="text-xs text-[#6B7280] mt-1">
+                    <p class="text-xs text-muted mt-1">
                       {formatRelative(activity.created)}
                     </p>
                   </div>

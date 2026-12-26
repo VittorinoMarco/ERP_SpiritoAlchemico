@@ -190,7 +190,7 @@
 <svelte:head><title>{nome || 'Agente'} | ERP Spirito Alchemico</title></svelte:head>
 
 <div class="mb-4">
-  <button type="button" class="text-sm text-[#3e4654] underline" onclick={() => goto(tipo === 'estero' ? '/agenti-esteri' : '/agenti-esterni')}>
+  <button type="button" class="text-sm text-muted underline" onclick={() => goto(tipo === 'estero' ? '/agenti-esteri' : '/agenti-esterni')}>
     {tipo === 'estero' ? 'Tutti gli agenti esteri' : 'Tutti gli agenti esterni'}
   </button>
 </div>
@@ -207,7 +207,7 @@
       : 'Senza accesso. La merce che gli spediamo esce dal magazzino nostro. Quello che rivende lui, se non manda l’ordine, si segna qui.'}
   />
   <div class="space-y-8">
-    {#if notice}<p class="rounded-2xl bg-[#FFF3CD] px-4 py-3 text-sm">{notice}</p>{/if}
+    {#if notice}<p class="rounded-2xl bg-accent-soft px-4 py-3 text-sm">{notice}</p>{/if}
     <Card>
       <div class="grid gap-3 sm:grid-cols-2">
         {#if tipo === 'estero'}
@@ -252,7 +252,7 @@
       </Card>
       <Card>
         <h2 class="text-lg font-semibold mb-1">Quello che ha venduto lui</h2>
-        <p class="mb-3 text-sm text-[#3e4654]">Usalo quando non arriva un ordine. Se l’ordine c’è, registralo negli ordini e collegagli questa scheda.</p>
+        <p class="mb-3 text-sm text-muted">Usalo quando non arriva un ordine. Se l’ordine c’è, registralo negli ordini e collegagli questa scheda.</p>
         <div class="grid gap-3 sm:grid-cols-2">
           <select class="field w-full" value={saleProduct} onchange={(e) => pickSale(e.currentTarget.value)}>
             <option value="">Prodotto</option>

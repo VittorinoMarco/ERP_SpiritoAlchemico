@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { page as route } from '$app/stores';
   import { goto } from '$app/navigation';
   import { pb } from '$lib/pocketbase';
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
@@ -227,11 +228,16 @@
     if (ag.nome) return [ag.nome, ag.cognome].filter(Boolean).join(' ');
     return ag.name || ag.email || '';
   }
+  // Dal pulsante «+»: apre subito la scheda nuova.
+  $: if ($route.url.searchParams.get('azione') === 'nuovo') {
+    openNew();
+    goto('/crm', { replaceState: true, noScroll: true, keepFocus: true });
+  }
 </script>
 
 <svelte:head><title>CRM · SpiritoAlchemico ERP</title></svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader
     titolo="CRM"
     sottotitolo="Persone e organizzazioni prima che diventino clienti: ristoranti, distributori, sommelier e contatti."
@@ -243,13 +249,13 @@
   </PageHeader>
 
   {#if notice}
-    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FFF3CD] px-4 py-3 text-sm text-[#1A1A1A]">
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent-soft px-4 py-3 text-sm text-ink">
       <span>{notice}</span>
       <span class="flex items-center gap-3">
         {#if noticeClienteId}
           <a href="/clienti/{noticeClienteId}" class="font-semibold underline">Apri cliente</a>
         {/if}
-        <button type="button" class="text-[#6B7280] hover:text-[#1A1A1A]" onclick={() => (notice = '')}>Chiudi</button>
+        <button type="button" class="text-muted hover:text-ink" onclick={() => (notice = '')}>Chiudi</button>
       </span>
     </div>
   {/if}
@@ -311,7 +317,7 @@
       </select>
     {/if}
     <div class="relative min-w-[180px] flex-1 sm:max-w-sm">
-      <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]" />
+      <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
       <input
         type="search"
         bind:value={search}
@@ -347,30 +353,30 @@
         <table class="w-full">
           <thead>
             <tr class="border-b border-black/5">
-              <th class="pin px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Contatto</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Tipo</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Stato</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Città</th>
-              <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Fonte</th>
+              <th class="pin px-4 py-3 text-left text-[11px] font-semibold text-muted">Contatto</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Tipo</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Stato</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Città</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Fonte</th>
               {#if isAdmin}
-                <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Agente</th>
+                <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Agente</th>
               {/if}
-              <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Cliente</th>
+              <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Cliente</th>
             </tr>
           </thead>
           <tbody>
             {#each pageItems as row (row.id)}
               <tr
-                class="cursor-pointer transition-colors hover:bg-[#FFFDE7]"
+                class="cursor-pointer transition-colors hover:bg-wash"
                 onclick={() => goto(`/crm/${row.id}`)}
                 onkeydown={(e) => e.key === 'Enter' && goto(`/crm/${row.id}`)}
                 role="button"
                 tabindex="0"
               >
                 <td class="pin px-4 py-3">
-                  <p class="text-sm font-bold text-[#1A1A1A]">{displayCrmName(row)}</p>
+                  <p class="text-sm font-medium text-ink">{displayCrmName(row)}</p>
                   {#if row.referente || row.email}
-                    <p class="text-xs text-[#6B7280]">{row.referente || row.email}</p>
+                    <p class="text-xs text-muted">{row.referente || row.email}</p>
                   {/if}
                 </td>
                 <td class="px-4 py-3">
@@ -391,25 +397,25 @@
                     {/each}
                   </select>
                 </td>
-                <td class="px-4 py-3 text-sm text-[#6B7280]">
+                <td class="px-4 py-3 text-sm text-muted">
                   <span class="inline-flex items-center gap-1">
-                    <MapPin class="h-3.5 w-3.5 text-[#9CA3AF]" />
+                    <MapPin class="h-3.5 w-3.5 text-subtle" />
                     {row.citta || '—'}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-sm text-[#6B7280]">{fonteLabel(row.fonte)}</td>
+                <td class="px-4 py-3 text-sm text-muted">{fonteLabel(row.fonte)}</td>
                 {#if isAdmin}
-                  <td class="px-4 py-3 text-sm text-[#1A1A1A]">{agentLabel(row) || '—'}</td>
+                  <td class="px-4 py-3 text-sm text-ink">{agentLabel(row) || '—'}</td>
                 {/if}
                 <td class="px-4 py-3" onclick={(e) => e.stopPropagation()}>
                   {#if row.cliente}
-                    <a href="/clienti/{row.cliente}" class="text-sm font-medium text-[#1A1A1A] underline">
+                    <a href="/clienti/{row.cliente}" class="text-sm font-medium text-ink underline">
                       {row.expand?.cliente?.ragione_sociale || 'Apri'}
                     </a>
                   {:else if orgIds(row).length}
-                    <span class="text-xs text-[#6B7280]">{orgIds(row).length} org.</span>
+                    <span class="text-xs text-muted">{orgIds(row).length} org.</span>
                   {:else}
-                    <span class="text-sm text-[#9CA3AF]">—</span>
+                    <span class="text-sm text-subtle">—</span>
                   {/if}
                 </td>
               </tr>

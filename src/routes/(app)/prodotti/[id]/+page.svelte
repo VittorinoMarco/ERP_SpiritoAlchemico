@@ -27,13 +27,13 @@
         {
           label: 'Vendite',
           data: salesData.values,
-          borderColor: '#F5D547',
+          borderColor: '#f2542d',
           backgroundColor: 'rgba(245, 200, 71, 0.1)',
           tension: 0.4,
           fill: true,
           borderWidth: 2,
           pointRadius: 4,
-          pointBackgroundColor: '#F5D547'
+          pointBackgroundColor: '#f2542d'
         }
       ]
     },
@@ -46,7 +46,7 @@
       scales: {
         x: { grid: { display: false } },
         y: {
-          grid: { color: '#E5E7EB' },
+          grid: { color: '#e4e8f1' },
           beginAtZero: true
         }
       }
@@ -135,19 +135,19 @@
   <title>{product?.nome ?? 'Prodotto'} | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <div class="flex items-center gap-3">
     <button
       type="button"
-      class="h-11 w-11 grid place-items-center rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
+      class="h-11 w-11 hidden place-items-center lg:grid rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
       onclick={() => goto('/prodotti')}
       aria-label="Torna ai prodotti"
     >
       <ArrowLeft class="h-5 w-5" />
     </button>
     <div class="min-w-0">
-      <p class="text-xs text-[#6B7280]">Prodotto</p>
-      <h1 class="text-xl sm:text-3xl font-bold tracking-tight truncate">{product?.nome ?? '…'}</h1>
+      <p class="text-xs text-muted">Prodotto</p>
+      <h1 class="text-xl sm:text-3xl font-normal tracking-tight truncate">{product?.nome ?? '…'}</h1>
     </div>
   </div>
 
@@ -156,7 +156,7 @@
   {:else if !product}
     <Card>
       <div class="py-16 text-center">
-        <p class="text-sm text-[#6B7280]">Prodotto non trovato</p>
+        <p class="text-sm text-muted">Prodotto non trovato</p>
         <Button variant="ghost" className="mt-4" onclick={() => goto('/prodotti')}>
           Torna ai prodotti
         </Button>
@@ -175,9 +175,9 @@
               />
             {:else}
               <div
-                class="h-40 w-full sm:h-48 sm:w-48 rounded-2xl bg-[#F3F4F6] flex items-center justify-center"
+                class="h-40 w-full sm:h-48 sm:w-48 rounded-2xl bg-wash flex items-center justify-center"
               >
-                <ImageOff class="h-12 w-12 text-[#9CA3AF]" />
+                <ImageOff class="h-12 w-12 text-subtle" />
               </div>
             {/if}
           </div>
@@ -200,37 +200,37 @@
               </span>
             </div>
             <dl class="grid gap-2 sm:grid-cols-2">
-              <dt class="text-sm text-[#6B7280]">SKU</dt>
-              <dd class="text-sm font-medium text-[#1A1A1A]">{product.sku}</dd>
-              <dt class="text-sm text-[#6B7280]">Prezzo listino</dt>
-              <dd class="text-sm font-medium text-[#1A1A1A]">
+              <dt class="text-sm text-muted">SKU</dt>
+              <dd class="text-sm font-medium text-ink">{product.sku}</dd>
+              <dt class="text-sm text-muted">Prezzo listino</dt>
+              <dd class="text-sm font-medium text-ink">
                 {formatEuro(product.prezzo_listino)}
               </dd>
-              <dt class="text-sm text-[#6B7280]">Prezzo HORECA</dt>
-              <dd class="text-sm font-medium text-[#1A1A1A]">
+              <dt class="text-sm text-muted">Prezzo HORECA</dt>
+              <dd class="text-sm font-medium text-ink">
                 {formatEuro(product.prezzo_horeca)}
               </dd>
-              <dt class="text-sm text-[#6B7280]">Prezzo E-commerce</dt>
-              <dd class="text-sm font-medium text-[#1A1A1A]">
+              <dt class="text-sm text-muted">Prezzo E-commerce</dt>
+              <dd class="text-sm font-medium text-ink">
                 {formatEuro(product.prezzo_ecommerce)}
               </dd>
               {#if product.volume_ml}
-                <dt class="text-sm text-[#6B7280]">Volume</dt>
-                <dd class="text-sm font-medium text-[#1A1A1A]">
+                <dt class="text-sm text-muted">Volume</dt>
+                <dd class="text-sm font-medium text-ink">
                   {product.volume_ml} ml
                 </dd>
               {/if}
               {#if product.gradazione}
-                <dt class="text-sm text-[#6B7280]">Gradazione</dt>
-                <dd class="text-sm font-medium text-[#1A1A1A]">
+                <dt class="text-sm text-muted">Gradazione</dt>
+                <dd class="text-sm font-medium text-ink">
                   {product.gradazione}°
                 </dd>
               {/if}
             </dl>
             {#if product.descrizione}
               <div>
-                <p class="text-sm text-[#6B7280] mb-1">Descrizione</p>
-                <div class="text-sm text-[#1A1A1A] whitespace-pre-line break-words">
+                <p class="text-sm text-muted mb-1">Descrizione</p>
+                <div class="text-sm text-ink whitespace-pre-line break-words">
                   {product.descrizione}
                 </div>
               </div>
@@ -267,10 +267,10 @@
     </div>
 
     <Card>
-      <h2 class="text-sm font-medium text-[#1A1A1A] mb-2">
+      <h2 class="text-sm font-medium text-ink mb-2">
         Trend vendite ultimi 6 mesi
       </h2>
-      <p class="text-xs text-[#6B7280] mb-4">
+      <p class="text-xs text-muted mb-4">
         Quantità vendute per mese
       </p>
       <div class="h-48">

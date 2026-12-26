@@ -158,7 +158,7 @@
 
 {#if open}
   <div
-    class="fixed inset-0 z-[80] flex items-start justify-center pt-[max(1rem,env(safe-area-inset-top))] sm:pt-[12vh] px-3 sm:px-4 bg-black/40 backdrop-blur-md fade-in"
+    class="fixed inset-0 z-[80] flex items-start justify-center pt-[max(1rem,env(safe-area-inset-top))] sm:pt-[12vh] px-3 sm:px-4 bg-black/40 backdrop-blur-md"
     onclick={(e) => e.target === e.currentTarget && close()}
     role="presentation"
   >
@@ -169,7 +169,7 @@
       aria-label="Ricerca globale"
     >
       <div class="px-5 py-4 border-b border-black/5 flex items-center gap-3">
-        <Search class="h-5 w-5 text-[#9CA3AF] flex-shrink-0" />
+        <Search class="h-5 w-5 text-subtle flex-shrink-0" />
         <input
           type="text"
           bind:this={searchInput}
@@ -177,14 +177,14 @@
           oninput={onInput}
           placeholder="Cerca clienti, ordini, prodotti…"
           autocomplete="off"
-          class="flex-1 min-w-0 text-base sm:text-lg bg-transparent focus:outline-none placeholder:text-[#9CA3AF] text-[#1A1A1A]"
+          class="flex-1 min-w-0 text-base sm:text-lg bg-transparent focus:outline-none placeholder:text-subtle text-ink"
         />
         {#if loading}
-          <Loader2 class="h-4 w-4 animate-spin text-[#9CA3AF]" />
+          <Loader2 class="h-4 w-4 animate-spin text-subtle" />
         {/if}
         <button
           type="button"
-          class="h-10 w-10 inline-flex items-center justify-center rounded-full text-[#6B7280] hover:bg-black/5 hover:text-[#1A1A1A] transition-colors flex-shrink-0"
+          class="h-10 w-10 inline-flex items-center justify-center rounded-full text-muted hover:bg-black/5 hover:text-ink transition-colors flex-shrink-0"
           onclick={close}
           aria-label="Chiudi"
         >
@@ -194,17 +194,17 @@
 
       <div class="max-h-[60dvh] overflow-y-auto overscroll-contain py-2">
         {#if !query.trim()}
-          <p class="px-6 py-10 text-center text-sm text-[#9CA3AF]">
+          <p class="px-6 py-10 text-center text-sm text-subtle">
             Digita per cercare. Con la chiave OpenAI attiva puoi anche scrivere frasi come
-            <span class="text-[#6B7280]">"ordini non spediti di marzo"</span>.
+            <span class="text-muted">"ordini non spediti di marzo"</span>.
           </p>
         {:else if !loading && flat.length === 0}
-          <p class="px-6 py-12 text-center text-sm text-[#6B7280]">Nessun risultato per "{query.trim()}"</p>
+          <p class="px-6 py-12 text-center text-sm text-muted">Nessun risultato per "{query.trim()}"</p>
         {:else}
           {#each grouped as group}
             {@const config = TYPE_CONFIG[group.type]}
             <div class="mb-2">
-              <div class="flex items-center gap-2 px-5 py-2 text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              <div class="flex items-center gap-2 px-5 py-2 text-[11px] font-semibold text-subtle">
                 <svelte:component this={config.icon} class="h-3.5 w-3.5" />
                 {config.label}
               </div>
@@ -213,26 +213,26 @@
                 <button
                   type="button"
                   data-search-active={active}
-                  class="w-full flex items-center gap-3 px-5 py-3 text-left transition-colors {active ? 'bg-[#FFFDE7]' : 'hover:bg-[#FFFDE7]'}"
+                  class="w-full flex items-center gap-3 px-5 py-3 text-left transition-colors {active ? 'bg-wash' : 'hover:bg-wash'}"
                   onclick={() => go(item)}
                   onmousemove={() => (selectedIndex = flat.indexOf(item))}
                 >
-                  <span class="h-10 w-10 rounded-xl bg-[#FFF3CD] flex items-center justify-center flex-shrink-0">
-                    <svelte:component this={config.icon} class="h-4 w-4 text-[#1A1A1A]" />
+                  <span class="h-10 w-10 rounded-xl bg-accent-soft flex items-center justify-center flex-shrink-0">
+                    <svelte:component this={config.icon} class="h-4 w-4 text-ink" />
                   </span>
                   <div class="flex-1 min-w-0">
-                    <p class="font-semibold text-[#1A1A1A] truncate">{item.title}</p>
+                    <p class="font-semibold text-ink truncate">{item.title}</p>
                     {#if item.subtitle}
-                      <p class="text-sm text-[#6B7280] truncate">{item.subtitle}</p>
+                      <p class="text-sm text-muted truncate">{item.subtitle}</p>
                     {/if}
                   </div>
                   {#if item.aiInterpreted}
-                    <span class="inline-flex items-center gap-1 flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F5D547] text-[#1A1A1A]">
+                    <span class="inline-flex items-center gap-1 flex-shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-accent text-white">
                       <Sparkles class="h-3 w-3" /> AI
                     </span>
                   {/if}
                   {#if active}
-                    <CornerDownLeft class="hidden sm:block h-4 w-4 text-[#9CA3AF] flex-shrink-0" />
+                    <CornerDownLeft class="hidden sm:block h-4 w-4 text-subtle flex-shrink-0" />
                   {/if}
                 </button>
               {/each}
@@ -241,7 +241,7 @@
         {/if}
       </div>
 
-      <div class="hidden sm:flex items-center justify-between px-5 py-2.5 border-t border-black/5 text-[11px] text-[#9CA3AF]">
+      <div class="hidden sm:flex items-center justify-between px-5 py-2.5 border-t border-black/5 text-[11px] text-subtle">
         <span>↑↓ per navigare · Invio per aprire · Esc per chiudere</span>
         {#if aiUsed}<span>Filtri interpretati con AI</span>{/if}
       </div>

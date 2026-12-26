@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ymdLocal } from '$lib/utils/format';
+  import { ymdLocal, formatEuro } from '$lib/utils/format';
   import { pb } from '$lib/pocketbase';
   import Button from '$lib/components/ui/Button.svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
@@ -256,9 +256,6 @@
     }
   }
 
-  function formatEuro(n: number) {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   function productsForInvoiceRow(desc: string): Product[] {
     const list = catalogProducts;
@@ -273,27 +270,27 @@
 </script>
 
 <div class="flex flex-wrap gap-2">
-  <Button variant="secondary" size="sm" className="rounded-2xl" onclick={openAcquisto}>
+  <Button variant="secondary" size="sm" onclick={openAcquisto}>
     <Truck class="h-4 w-4" />
-    Acquisto fornitore
+    Acquisto
   </Button>
-  <Button variant="secondary" size="sm" className="rounded-2xl" onclick={openFattura}>
+  <Button variant="secondary" size="sm" onclick={openFattura}>
     <FileUp class="h-4 w-4" />
-    Fattura fornitore (PDF + AI)
+    Fattura PDF
   </Button>
 </div>
 
 <Modal open={acquistoOpen} title="Acquisto fornitore → magazzino + uscita" size="xl" on:close={() => (acquistoOpen = false)}>
-  <p class="text-sm text-[#6B7280] mb-4">
+  <p class="text-sm text-muted mb-4">
     Crea i <strong>carichi</strong> e <strong>una sola uscita</strong> (imponibile + IVA) così non duplichi la spesa in
-    <a href="/uscite" class="text-[#F5D547] underline">Uscite</a>. Per carichi senza contabilità usa «Nuovo movimento».
+    <a href="/uscite" class="text-accent-strong underline">Uscite</a>. Per carichi senza contabilità usa «Nuovo movimento».
   </p>
   {#if acquistoErr}
-    <p class="text-sm text-rose-600 mb-3">{acquistoErr}</p>
+    <p class="text-sm text-accent-strong mb-3">{acquistoErr}</p>
   {/if}
   <div class="grid sm:grid-cols-2 gap-3 mb-4">
     <div>
-      <label class="block text-xs font-medium text-[#6B7280] mb-1" for="acq-data">Data competenza</label>
+      <label class="block text-xs font-medium text-muted mb-1" for="acq-data">Data competenza</label>
       <input
         id="acq-data"
         type="date"
@@ -302,7 +299,7 @@
       />
     </div>
     <div>
-      <label class="block text-xs font-medium text-[#6B7280] mb-1" for="acq-num">N. documento (opz.)</label>
+      <label class="block text-xs font-medium text-muted mb-1" for="acq-num">N. documento (opz.)</label>
       <input
         id="acq-num"
         type="text"
@@ -312,7 +309,7 @@
       />
     </div>
     <div>
-      <label class="block text-xs font-medium text-[#6B7280] mb-1" for="acq-imp">Imponibile totale (€)</label>
+      <label class="block text-xs font-medium text-muted mb-1" for="acq-imp">Imponibile totale (€)</label>
       <input
         id="acq-imp"
         type="text"
@@ -322,7 +319,7 @@
       />
     </div>
     <div>
-      <label class="block text-xs font-medium text-[#6B7280] mb-1" for="acq-iva">IVA (€)</label>
+      <label class="block text-xs font-medium text-muted mb-1" for="acq-iva">IVA (€)</label>
       <input
         id="acq-iva"
         type="text"
@@ -332,7 +329,7 @@
       />
     </div>
   </div>
-  <p class="text-xs font-medium text-[#1A1A1A] mb-2">Righe merce</p>
+  <p class="text-xs font-medium text-ink mb-2">Righe merce</p>
   <div class="space-y-2 mb-4 max-h-56 overflow-y-auto">
     {#each acquistoLines as line, i}
       <div class="flex flex-wrap gap-2 items-center">
@@ -352,13 +349,13 @@
           placeholder="Qtà"
           class="field w-24"
         />
-        <button type="button" class="text-xs text-rose-600 px-2" onclick={() => removeAcquistoLine(i)}>Rimuovi</button>
+        <button type="button" class="text-xs text-accent-strong px-2" onclick={() => removeAcquistoLine(i)}>Rimuovi</button>
       </div>
     {/each}
   </div>
-  <button type="button" class="text-sm text-[#F5D547] font-medium mb-3" onclick={addAcquistoLine}>+ Aggiungi riga</button>
+  <button type="button" class="text-sm text-accent-strong font-medium mb-3" onclick={addAcquistoLine}>+ Aggiungi riga</button>
   <div class="mb-4">
-    <label class="block text-xs font-medium text-[#6B7280] mb-1" for="acq-note">Note</label>
+    <label class="block text-xs font-medium text-muted mb-1" for="acq-note">Note</label>
     <textarea
       id="acq-note"
       bind:value={acquistoNote}
@@ -376,27 +373,27 @@
 
 <Modal open={fatturaOpen} title="Import fattura fornitore (PDF)" size="xl" on:close={() => (fatturaOpen = false)}>
   {#if fatturaStep === 'input'}
-    <p class="text-sm text-[#6B7280] mb-4">
+    <p class="text-sm text-muted mb-4">
       L’AI raggruppa <strong>prodotto + accisa + contrassegni</strong> per calcolare il prezzo imponibile unitario e la riga.
       Verifica sempre i totali prima di applicare.
     </p>
-    <p class="text-xs text-[#6B7280] mb-4 rounded-xl bg-[#FFFDE7] border border-[#F5D547]/40 px-3 py-2">
+    <p class="text-xs text-muted mb-4 rounded-xl bg-wash border border-accent/40 px-3 py-2">
       <strong>Lettura fattura:</strong> se selezioni un PDF, le <strong>prime 3 pagine</strong> vengono inviate come
       <strong>immagini</strong> al modello (Vision) insieme al testo estratto, così legge il layout delle colonne (Qtà vs IVA).
       Costo API leggermente superiore al solo testo. Puoi anche incollare solo il testo o correggere la <strong>Qtà</strong> in revisione.
     </p>
     {#if fatturaErr}
-      <p class="text-sm text-rose-600 mb-3">{fatturaErr}</p>
+      <p class="text-sm text-accent-strong mb-3">{fatturaErr}</p>
     {/if}
     <div class="space-y-3 mb-4">
       <div>
-        <label class="block text-xs font-medium text-[#6B7280] mb-1" for="fattura-pdf">PDF fattura</label>
+        <label class="block text-xs font-medium text-muted mb-1" for="fattura-pdf">PDF fattura</label>
         <input
           id="fattura-pdf"
           type="file"
           accept=".pdf,application/pdf"
           bind:files={fatturaFile}
-          class="block w-full text-sm text-[#6B7280] file:mr-3 file:rounded-xl file:border-0 file:bg-[#FFF3CD] file:px-4 file:py-2"
+          class="block w-full text-sm text-muted file:mr-3 file:rounded-xl file:border-0 file:bg-accent-soft file:px-4 file:py-2"
         />
       </div>
       <Button variant="secondary" size="sm" onclick={estraiTestoPdf} disabled={fatturaExtracting}>
@@ -408,7 +405,7 @@
         {/if}
       </Button>
       <div>
-        <label class="block text-xs font-medium text-[#6B7280] mb-1" for="fattura-paste">Oppure incolla testo fattura</label>
+        <label class="block text-xs font-medium text-muted mb-1" for="fattura-paste">Oppure incolla testo fattura</label>
         <textarea
           id="fattura-paste"
           bind:value={fatturaPaste}
@@ -430,11 +427,11 @@
       </Button>
     </div>
   {:else}
-    <p class="text-sm text-[#6B7280] mb-3">
+    <p class="text-sm text-muted mb-3">
       Documento: <strong>{fatturaParsedNumero || '—'}</strong> · Data: <strong>{fatturaParsedData || '—'}</strong>
     </p>
     {#if fatturaErr}
-      <p class="text-sm text-rose-600 mb-3">{fatturaErr}</p>
+      <p class="text-sm text-accent-strong mb-3">{fatturaErr}</p>
     {/if}
     {#if catalogProducts.length === 0}
       <p class="text-sm text-amber-800 mb-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">
@@ -444,18 +441,18 @@
     {/if}
     <div class="grid sm:grid-cols-2 gap-3 mb-4">
       <div>
-        <label class="block text-xs font-medium text-[#6B7280] mb-1" for="fattura-imp">Imponibile totale (€)</label>
+        <label class="block text-xs font-medium text-muted mb-1" for="fattura-imp">Imponibile totale (€)</label>
         <input id="fattura-imp" type="text" bind:value={fatturaImponibile} class="field w-full" />
       </div>
       <div>
-        <label class="block text-xs font-medium text-[#6B7280] mb-1" for="fattura-iva">IVA (€)</label>
+        <label class="block text-xs font-medium text-muted mb-1" for="fattura-iva">IVA (€)</label>
         <input id="fattura-iva" type="text" bind:value={fatturaIva} class="field w-full" />
       </div>
     </div>
     <div class="overflow-x-auto max-h-72 overflow-y-auto border border-black/5 rounded-2xl mb-4">
       <table class="w-full text-sm">
         <thead>
-          <tr class="border-b border-black/5 text-left text-xs text-[#6B7280]">
+          <tr class="border-b border-black/5 text-left text-xs text-muted">
             <th class="px-2 py-2">Descrizione fattura</th>
             <th class="px-2 py-2">Qtà</th>
             <th class="px-2 py-2">€/u impon. (costo acquisto)</th>
@@ -474,7 +471,7 @@
             <tr class="border-b border-black/5 align-top">
               <td class="px-2 py-2 max-w-[200px]">
                 <span class="text-xs">{row.descrizione}</span>
-                <p class="text-[10px] text-[#9CA3AF] mt-1">
+                <p class="text-[10px] text-subtle mt-1">
                   Imponibile unitario = liquido + accisa + contrassegni (per bottiglia)
                 </p>
               </td>
@@ -508,14 +505,14 @@
               <td class="px-2 py-2 whitespace-nowrap">{formatEuro(row.imponibile_riga)}</td>
               <td class="px-2 py-2 text-xs">
                 {#if pSel && listino > 0}
-                  <span class="text-[#1A1A1A]">{formatEuro(listino)}</span>
+                  <span class="text-ink">{formatEuro(listino)}</span>
                   {#if marginePct !== null}
                     <span class="block mt-0.5 {marginePct >= 0 ? 'text-emerald-700' : 'text-rose-700'}">
                       Margine {marginePct >= 0 ? '+' : ''}{marginePct}% sul listino
                     </span>
                   {/if}
                 {:else}
-                  <span class="text-[#9CA3AF]">—</span>
+                  <span class="text-subtle">—</span>
                 {/if}
               </td>
               <td class="px-2 py-2">

@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import { page } from '$app/stores';
   import { pb } from '$lib/pocketbase';
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
   import Card from '$lib/components/ui/Card.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
+  import Modal from '$lib/components/ui/Modal.svelte';
+  import { ChevronRight, Plus } from 'lucide-svelte';
 
   export let tipo: 'esterno' | 'estero';
 
@@ -18,6 +21,12 @@
   let note = '';
   let saving = false;
   let error = '';
+  let aperta = false;
+
+  $: if ($page.url.searchParams.get('azione') === 'nuovo') {
+    aperta = true;
+    goto($page.url.pathname, { replaceState: true, noScroll: true, keepFocus: true });
+  }
 
   $: estero = tipo === 'estero';
   $: titolo = estero ? 'Agenti esteri' : 'Agenti esterni';
@@ -64,59 +73,55 @@
 
 <svelte:head><title>{titolo} | ERP Spirito Alchemico</title></svelte:head>
 
-<PageHeader {titolo} {sottotitolo} />
+<PageHeader {titolo} {sottotitolo}>
+  <Button size="sm" onclick={() => (aperta = true)}><Plus class="h-4 w-4" /> {estero ? 'Nuovo importatore' : 'Nuovo agente esterno'}</Button>
+</PageHeader>
 
 {#if loading}
-  <div class="py-24 grid place-items-center"><Spinner /></div>
+  <div class="grid place-items-center py-24"><Spinner /></div>
+{:else if agenti.length === 0}
+  <Card>
+    <p class="py-6 text-center text-sm text-muted">
+      {estero ? 'Nessun importatore. Colella resta sulla sua pagina.' : 'Nessun agente esterno. Chi entra con la password sta in «Con accesso».'}
+    </p>
+  </Card>
 {:else}
-  <div class="grid gap-6 xl:grid-cols-[320px_1fr]">
-    <Card>
-      <h2 class="text-lg font-semibold mb-1">Nuova scheda</h2>
-      <p class="mb-3 text-sm text-[#3e4654]">Senza accesso. Non è un account e non sta sotto la mail aziendale.</p>
-      <label class="block mb-3">
-        <span class="mb-1 block text-sm font-medium">Nome</span>
-        <input class="field w-full" bind:value={nome} placeholder={estero ? 'Es. Nordic Drinks' : 'Es. Marco Roma'} />
-      </label>
-      {#if estero}
-        <label class="block mb-3">
-          <span class="mb-1 block text-sm font-medium">Paese</span>
-          <input class="field w-full" bind:value={paese} placeholder="Germania" />
-        </label>
-      {/if}
-      <label class="block mb-3">
-        <span class="mb-1 block text-sm font-medium">Città</span>
-        <input class="field w-full" bind:value={citta} placeholder={estero ? 'Berlino' : 'Roma'} />
-      </label>
-      <label class="block mb-4">
-        <span class="mb-1 block text-sm font-medium">Note</span>
-        <textarea class="field w-full" rows="3" bind:value={note} placeholder={estero ? 'Importa e rivende nel suo mercato.' : 'A volte manda l’ordine, a volte rivende lui.'}></textarea>
-      </label>
-      {#if error}<p class="mb-3 text-sm text-rose-700">{error}</p>{/if}
-      <Button disabled={saving || !nome.trim() || (estero && !paese.trim())} onclick={createAgente}>Crea scheda</Button>
-    </Card>
-
-    <Card className="!p-0 overflow-hidden">
-      {#if agenti.length === 0}
-        <p class="px-6 py-10 text-sm text-[#3e4654]">
-          {estero ? 'Nessun importatore. Colella resta sulla sua pagina.' : 'Nessun agente esterno. Chi entra con la password sta in Agenti.'}
-        </p>
-      {:else}
-        <ul class="divide-y divide-black/5">
-          {#each agenti as agente (agente.id)}
-            <li>
-              <a class="flex items-center justify-between gap-3 px-6 py-4 hover:bg-[#FFFDF0]" href="/agenti-esterni/{agente.id}">
-                <span>
-                  <span class="block text-sm font-semibold">{agente.nome}</span>
-                  <span class="block text-xs text-[#4e5968]">{[agente.paese, agente.citta].filter(Boolean).join(' · ') || 'Senza luogo'}</span>
-                </span>
-                <span class="text-xs {agente.attivo === false ? 'text-rose-700' : 'text-[#3e4654]'}">
-                  {agente.attivo === false ? 'Fermo' : 'Attivo'}
-                </span>
-              </a>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </Card>
-  </div>
+  <ul class="page-grid">
+    {#each agenti as agente (agente.id)}
+      <li>
+        <a class="press card flex items-center gap-3 p-3" href="/agenti-esterni/{agente.id}">
+          <span class="icon-circle !h-12 !w-12 text-xs font-medium">{(agente.nome ?? '?').slice(0, 2).toUpperCase()}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-medium">{agente.nome}</span>
+            <span class="block truncate text-xs text-subtle">{[agente.paese, agente.citta].filter(Boolean).join(', ') || 'Senza luogo'}{agente.attivo === false ? ', fermo' : ''}</span>
+          </span>
+          <ChevronRight class="h-4 w-4 shrink-0 text-subtle" />
+        </a>
+      </li>
+    {/each}
+  </ul>
 {/if}
+
+<Modal open={aperta} title={estero ? 'Nuovo importatore' : 'Nuovo agente esterno'} on:close={() => (aperta = false)}>
+  <p class="mb-4 text-sm text-muted">Non è un account: nessuna email e nessuna password.</p>
+  <label class="mb-3 block">
+    <span class="mb-1 block text-sm font-medium">Nome</span>
+    <input class="field" bind:value={nome} placeholder={estero ? 'Es. Nordic Drinks' : 'Es. Marco Roma'} />
+  </label>
+  {#if estero}
+    <label class="mb-3 block">
+      <span class="mb-1 block text-sm font-medium">Paese</span>
+      <input class="field" bind:value={paese} placeholder="Germania" />
+    </label>
+  {/if}
+  <label class="mb-3 block">
+    <span class="mb-1 block text-sm font-medium">Città</span>
+    <input class="field" bind:value={citta} placeholder={estero ? 'Berlino' : 'Roma'} />
+  </label>
+  <label class="mb-4 block">
+    <span class="mb-1 block text-sm font-medium">Note</span>
+    <textarea class="field" rows="3" bind:value={note}></textarea>
+  </label>
+  {#if error}<p class="mb-3 text-sm text-accent-strong" role="alert">{error}</p>{/if}
+  <Button className="w-full" disabled={saving || !nome.trim() || (estero && !paese.trim())} onclick={createAgente}>Crea scheda</Button>
+</Modal>

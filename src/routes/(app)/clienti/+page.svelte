@@ -2,6 +2,7 @@
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import { onMount } from 'svelte';
+  import { page as route } from '$app/stores';
   import { goto } from '$app/navigation';
   import { pb } from '$lib/pocketbase';
   import Card from '$lib/components/ui/Card.svelte';
@@ -290,9 +291,14 @@
     a.click();
     URL.revokeObjectURL(url);
   }
+  // Dal pulsante «+»: apre subito la scheda nuova.
+  $: if ($route.url.searchParams.get('azione') === 'nuovo') {
+    openNewModal();
+    goto('/clienti', { replaceState: true, noScroll: true, keepFocus: true });
+  }
 </script>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader titolo="Clienti" sottotitolo={isAgente ? 'I tuoi clienti.' : 'Anagrafica clienti, agenti assegnati e storico ordini.'}>
     <Button variant="ghost" size="sm" onclick={exportCsv}>
       <Download class="h-4 w-4" />
@@ -341,12 +347,12 @@
         {/each}
       </select>
       <div class="relative flex-1 min-w-[180px] sm:min-w-0 sm:flex-initial">
-        <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]" />
+        <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
         <input
           type="text"
           bind:value={search}
           placeholder="Cerca ragione sociale, email, città..."
-          class="field w-full"
+          class="!pl-11 field w-full"
         />
       </div>
       {#if isAdmin && selectedIds.size > 0}
@@ -364,11 +370,11 @@
     </div>
   </div>
 
-  <Card className="overflow-hidden p-0">
+  <Card className="p-0 md:overflow-hidden max-md:!bg-transparent max-md:!shadow-none">
     {#if loading}
       <Spinner />
     {:else}
-      <div class="table-scroll">
+      <div class="table-scroll hidden md:block">
         <table class="w-full">
           <thead>
             <tr class="border-b border-black/5">
@@ -378,11 +384,11 @@
                   checked={selectedIds.size === paginatedClients.length && paginatedClients.length > 0}
                   indeterminate={selectedIds.size > 0 && selectedIds.size < paginatedClients.length}
                   onchange={toggleSelectAll}
-                  class="rounded border-black/20 text-[#F5D547] focus:ring-[#F5D547]"
+                  class="rounded border-black/20 text-accent-strong focus:ring-accent"
                 />
               </th>
               <th
-                class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider cursor-pointer hover:text-[#1A1A1A]"
+                class="px-4 py-3 text-left text-xs font-medium text-muted cursor-pointer hover:text-ink"
                 onclick={() => toggleSort('ragione_sociale')}
                 role="button"
                 tabindex="0"
@@ -394,7 +400,7 @@
                 </span>
               </th>
               <th
-                class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider cursor-pointer hover:text-[#1A1A1A]"
+                class="px-4 py-3 text-left text-xs font-medium text-muted cursor-pointer hover:text-ink"
                 onclick={() => toggleSort('tipo')}
                 role="button"
                 tabindex="0"
@@ -406,7 +412,7 @@
                 </span>
               </th>
               <th
-                class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider cursor-pointer hover:text-[#1A1A1A]"
+                class="px-4 py-3 text-left text-xs font-medium text-muted cursor-pointer hover:text-ink"
                 onclick={() => toggleSort('citta')}
                 role="button"
                 tabindex="0"
@@ -417,11 +423,11 @@
                   <svelte:component this={getSortIcon('citta')} class="h-4 w-4" />
                 </span>
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Agente
               </th>
               <th
-                class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider cursor-pointer hover:text-[#1A1A1A]"
+                class="px-4 py-3 text-left text-xs font-medium text-muted cursor-pointer hover:text-ink"
                 onclick={() => toggleSort('n_ordini')}
                 role="button"
                 tabindex="0"
@@ -433,7 +439,7 @@
                 </span>
               </th>
               <th
-                class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider cursor-pointer hover:text-[#1A1A1A]"
+                class="px-4 py-3 text-left text-xs font-medium text-muted cursor-pointer hover:text-ink"
                 onclick={() => toggleSort('ultimo_ordine')}
                 role="button"
                 tabindex="0"
@@ -444,7 +450,7 @@
                   <svelte:component this={getSortIcon('ultimo_ordine')} class="h-4 w-4" />
                 </span>
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Stato
               </th>
             </tr>
@@ -453,8 +459,8 @@
             {#each paginatedClients as c (c.id)}
               <tr
                 class="transition-colors cursor-pointer {selectedIds.has(c.id)
-                  ? 'bg-[#FFF3CD]'
-                  : 'hover:bg-[#FFFDE7]'}"
+                  ? 'bg-accent-soft'
+                  : 'hover:bg-wash'}"
                 onclick={() => goto(`/clienti/${c.id}`)}
                 onkeydown={(e) => e.key === 'Enter' && goto(`/clienti/${c.id}`)}
                 role="button"
@@ -466,10 +472,10 @@
                     checked={selectedIds.has(c.id)}
                     onchange={() => toggleSelect(c.id)}
                     onclick={(e) => e.stopPropagation()}
-                    class="rounded border-black/20 text-[#F5D547] focus:ring-[#F5D547]"
+                    class="rounded border-black/20 text-accent-strong focus:ring-accent"
                   />
                 </td>
-                <td class="px-4 py-3 text-sm font-bold text-[#1A1A1A]">
+                <td class="px-4 py-3 text-sm font-medium text-ink">
                   {c.ragione_sociale}
                 </td>
                 <td class="px-4 py-3">
@@ -481,9 +487,9 @@
                     {TIPO_LABELS[c.tipo as ClientTipo] ?? c.tipo}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-sm text-[#6B7280]">
+                <td class="px-4 py-3 text-sm text-muted">
                   <span class="inline-flex items-center gap-1">
-                    <MapPin class="h-3.5 w-3.5 text-[#9CA3AF]" />
+                    <MapPin class="h-3.5 w-3.5 text-subtle" />
                     {c.citta ?? '—'}
                   </span>
                 </td>
@@ -494,22 +500,22 @@
                       : null}
                     <span class="inline-flex items-center gap-2">
                       <span
-                        class="h-7 w-7 rounded-full bg-[#1A1A1A] text-white flex items-center justify-center text-[10px] font-medium"
+                        class="h-7 w-7 rounded-full bg-navy text-white flex items-center justify-center text-[10px] font-medium"
                       >
                         {initials(agName, c.expand.agente.email)}
                       </span>
-                      <span class="text-sm text-[#1A1A1A]">
+                      <span class="text-sm text-ink">
                         {agName ?? c.expand.agente.email ?? '—'}
                       </span>
                     </span>
                   {:else}
-                    <span class="text-sm text-[#9CA3AF]">—</span>
+                    <span class="text-sm text-subtle">—</span>
                   {/if}
                 </td>
-                <td class="px-4 py-3 text-sm text-[#1A1A1A]">
+                <td class="px-4 py-3 text-sm text-ink">
                   {ordersByClient[c.id]?.count ?? 0}
                 </td>
-                <td class="px-4 py-3 text-sm text-[#6B7280]">
+                <td class="px-4 py-3 text-sm text-muted">
                   {formatDate(ordersByClient[c.id]?.lastDate ?? null)}
                 </td>
                 <td class="px-4 py-3">
@@ -527,64 +533,44 @@
         </table>
       </div>
 
-      <!-- Mobile card list -->
-      <div class="hidden divide-y divide-black/5">
+      <!-- Telefono: una scheda per cliente -->
+      <ul class="space-y-2.5 md:hidden">
         {#each paginatedClients as c (c.id)}
-          <div
-            role="button"
-            tabindex="0"
-            class="p-4 hover:bg-[#FFFDE7] {selectedIds.has(c.id) ? 'bg-[#FFF3CD]' : ''} cursor-pointer"
-            onclick={() => goto(`/clienti/${c.id}`)}
-            onkeydown={(e) => e.key === 'Enter' && goto(`/clienti/${c.id}`)}
-          >
-            <p class="font-bold text-[#1A1A1A]">{c.ragione_sociale}</p>
-            <p class="text-xs text-[#6B7280] flex items-center gap-1 mt-0.5">
-              <MapPin class="h-3 w-3" />
-              {c.citta ?? '—'}
-            </p>
-            <div class="flex flex-wrap gap-2 mt-2">
-              <span
-                class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {TIPO_BADGE_COLORS[
-                  c.tipo as ClientTipo
-                ] ?? 'bg-gray-100 text-gray-800'}"
-              >
-                {TIPO_LABELS[c.tipo as ClientTipo] ?? c.tipo}
+          {@const n = ordersByClient[c.id]?.count ?? 0}
+          <li>
+            <a href="/clienti/{c.id}" class="press card flex items-center gap-3 p-3">
+              <span class="icon-circle !h-12 !w-12 text-xs font-medium">{c.ragione_sociale.slice(0, 2).toUpperCase()}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium">{c.ragione_sociale}</span>
+                <span class="mt-0.5 block truncate text-xs text-subtle">{[TIPO_LABELS[c.tipo as ClientTipo] ?? c.tipo, c.citta].filter(Boolean).join(' · ')}</span>
               </span>
-              <span
-                class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {getStatoLabel(c) === 'Attivo'
-                  ? 'bg-green-100 text-green-800'
-                  : 'bg-gray-100 text-gray-600'}"
-              >
-                {getStatoLabel(c)}
-              </span>
-            </div>
-            <p class="text-sm text-[#1A1A1A] mt-1">
-              {ordersByClient[c.id]?.count ?? 0} ordini · Ultimo: {formatDate(ordersByClient[c.id]?.lastDate ?? null)}
-            </p>
-          </div>
+              <span class="shrink-0 text-right text-xs text-subtle">{n} {n === 1 ? 'ordine' : 'ordini'}</span>
+              <ChevronRight class="h-4 w-4 shrink-0 text-subtle" />
+            </a>
+          </li>
         {/each}
-      </div>
+      </ul>
 
       {#if filteredClients.length === 0}
         <div class="py-16 text-center">
-          <p class="text-sm text-[#6B7280]">Nessun cliente trovato</p>
+          <p class="text-sm text-muted">Nessun cliente trovato</p>
         </div>
       {:else}
         <div class="flex items-center justify-between px-4 py-3 border-t border-black/5">
-          <p class="text-sm text-[#6B7280]">{filteredClients.length} clienti</p>
+          <p class="text-sm text-muted">{filteredClients.length} clienti</p>
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="rounded-2xl p-2 text-[#6B7280] hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="round-btn !h-11 !w-11 text-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               disabled={page <= 1}
               onclick={() => (page = Math.max(1, page - 1))}
             >
               <ChevronLeft class="h-5 w-5" />
             </button>
-            <span class="text-sm text-[#1A1A1A]">Pagina {page} di {totalPages}</span>
+            <span class="text-sm text-ink">Pagina {page} di {totalPages}</span>
             <button
               type="button"
-              class="rounded-2xl p-2 text-[#6B7280] hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="round-btn !h-11 !w-11 text-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               disabled={page >= totalPages}
               onclick={() => (page = Math.min(totalPages, page + 1))}
             >

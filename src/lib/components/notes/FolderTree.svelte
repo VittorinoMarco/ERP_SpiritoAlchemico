@@ -23,15 +23,15 @@
       <button
         type="button"
         class="w-full text-left rounded-xl px-2 py-2 text-sm flex items-center gap-1.5 transition-colors min-h-[44px]"
-        class:bg-[#FFF3CD]={selectedFolderId === folder.id}
+        class:bg-accent-soft={selectedFolderId === folder.id}
         class:font-medium={selectedFolderId === folder.id}
-        class:text-[#1A1A1A]={selectedFolderId === folder.id}
-        class:text-[#6B7280]={selectedFolderId !== folder.id}
+        class:text-ink={selectedFolderId === folder.id}
+        class:text-muted={selectedFolderId !== folder.id}
         class:hover:bg-white={selectedFolderId !== folder.id}
         onclick={() => onSelect(folder.id)}
       >
         {#if depth > 0}
-          <ChevronRight class="h-3.5 w-3.5 text-[#9CA3AF] flex-shrink-0" />
+          <ChevronRight class="h-3.5 w-3.5 text-subtle flex-shrink-0" />
         {:else}
           <span class="text-base leading-none flex-shrink-0" aria-hidden="true">📁</span>
         {/if}

@@ -151,11 +151,11 @@
   <!-- Ricerca + filtri -->
   <div class="flex gap-2">
     <div class="relative flex-1">
-      <Search class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9CA3AF]" />
+      <Search class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-subtle" />
       <input
         type="search"
         class="field !pl-11"
-        placeholder="Cerca per numero ordine o cliente…"
+        placeholder="Cerca ordine o cliente"
         bind:value={search}
       />
     </div>
@@ -187,7 +187,7 @@
     {/each}
   </div>
 
-  <div class="chip-row" role="tablist" aria-label="Filtra per pagamento">
+  <div class="chip-row {showFilters ? '' : 'max-md:!hidden'}" role="tablist" aria-label="Filtra per pagamento">
     <button
       type="button"
       role="tab"
@@ -233,7 +233,7 @@
   </div>
 </div>
 
-<Card className="!p-0 overflow-hidden">
+<Card className="!p-0 md:overflow-hidden max-md:!bg-transparent max-md:!shadow-none">
   {#if loading}
     <Spinner />
   {:else if loadError}
@@ -251,42 +251,41 @@
       {/if}
     </EmptyState>
   {:else}
-    <!-- Desktop -->
-    <div class="table-scroll">
+    <div class="table-scroll hidden md:block">
       <table class="w-full">
         <thead>
           <tr class="border-b border-black/5">
-            <th class="pin px-6 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Ordine</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Data</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Cliente</th>
-            {#if isAdmin}<th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Agente</th>{/if}
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Canale</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Spedizione</th>
-            <th class="px-4 py-3 text-left text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Pagamento</th>
-            <th class="px-6 py-3 text-right text-[11px] font-semibold text-[#6B7280] uppercase tracking-wider">Totale</th>
+            <th class="pin px-6 py-3 text-left text-[11px] font-semibold text-muted">Ordine</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Data</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Cliente</th>
+            {#if isAdmin}<th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Agente</th>{/if}
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Canale</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Spedizione</th>
+            <th class="px-4 py-3 text-left text-[11px] font-semibold text-muted">Pagamento</th>
+            <th class="px-6 py-3 text-right text-[11px] font-semibold text-muted">Totale</th>
           </tr>
         </thead>
         <tbody>
           {#each paginated as o (o.id)}
             <tr
-              class="cursor-pointer hover:bg-[#FFFDE7]"
+              class="cursor-pointer hover:bg-wash"
               onclick={() => goto(`/ordini/${o.id}`)}
               onkeydown={(e) => e.key === 'Enter' && goto(`/ordini/${o.id}`)}
               tabindex="0"
             >
-              <td class="pin px-6 py-3.5 text-sm font-bold">{o.numero_ordine ?? '—'}</td>
-              <td class="px-4 py-3.5 text-sm text-[#6B7280] whitespace-nowrap">{formatData(o.data_ordine)}</td>
+              <td class="pin px-6 py-3.5 text-sm font-medium">{o.numero_ordine ?? '—'}</td>
+              <td class="px-4 py-3.5 text-sm text-muted whitespace-nowrap">{formatData(o.data_ordine)}</td>
               <td class="px-4 py-3.5 text-sm">{o.expand?.cliente?.ragione_sociale ?? '—'}</td>
               {#if isAdmin}
                 <td class="px-4 py-3.5">
                   {#if o.expand?.agente}
                     <span class="inline-flex items-center gap-2">
-                      <span class="h-7 w-7 rounded-full bg-[#1A1A1A] text-[#F5D547] flex items-center justify-center text-[10px] font-bold">
+                      <span class="h-7 w-7 rounded-full bg-navy text-white flex items-center justify-center text-[10px] font-medium">
                         {initials(agentName(o.expand.agente))}
                       </span>
                       <span class="text-sm">{agentName(o.expand.agente)}</span>
                     </span>
-                  {:else}<span class="text-sm text-[#9CA3AF]">—</span>{/if}
+                  {:else}<span class="text-sm text-subtle">—</span>{/if}
                 </td>
               {/if}
               <td class="px-4 py-3.5">
@@ -304,34 +303,31 @@
                   {PAGAMENTO_LABELS[pagamentoOf(o.stato_pagamento)]}
                 </span>
               </td>
-              <td class="px-6 py-3.5 text-sm font-bold text-right tabular-nums">{formatEuro(o.totale)}</td>
+              <td class="px-6 py-3.5 text-sm font-medium text-right tabular-nums">{formatEuro(o.totale)}</td>
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
 
-    <!-- Mobile -->
-    <ul class="hidden divide-y divide-black/5">
+    <!-- Telefono: una scheda per ordine -->
+    <ul class="space-y-2.5 md:hidden">
       {#each paginated as o (o.id)}
+        {@const cliente = o.expand?.cliente?.ragione_sociale ?? 'Cliente'}
         <li>
-          <a href="/ordini/{o.id}" class="block px-4 py-4 active:bg-[#FFFDE7]">
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="font-bold truncate">{o.numero_ordine ?? 'Ordine'}</p>
-                <p class="text-sm text-[#6B7280] truncate">{o.expand?.cliente?.ragione_sociale ?? '—'}</p>
-              </div>
-              <p class="font-bold tabular-nums">{formatEuro(o.totale)}</p>
-            </div>
-            <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {STATO_BADGE_COLORS[o.stato] ?? 'bg-gray-100 text-gray-800'}">
-                {STATO_LABELS[o.stato] ?? o.stato}
+          <a href="/ordini/{o.id}" class="press card flex items-center gap-3 p-3">
+            <span class="icon-circle !h-12 !w-12 text-xs font-medium">{cliente.slice(0, 2).toUpperCase()}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium">{cliente}</span>
+              <span class="mt-1 flex flex-wrap items-center gap-1">
+                <span class="rounded-full px-2 py-0.5 text-[0.6875rem] {STATO_BADGE_COLORS[o.stato] ?? 'bg-wash'}">{STATO_LABELS[o.stato] ?? o.stato}</span>
+                <span class="rounded-full px-2 py-0.5 text-[0.6875rem] {PAGAMENTO_BADGE_COLORS[pagamentoOf(o.stato_pagamento)]}">{PAGAMENTO_LABELS[pagamentoOf(o.stato_pagamento)]}</span>
               </span>
-              <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {CANALE_BADGE_COLORS[o.canale] ?? 'bg-gray-100 text-gray-800'}">
-                {CANALE_LABELS[o.canale] ?? o.canale}
-              </span>
-              <span class="text-xs text-[#9CA3AF] ml-auto">{formatData(o.data_ordine)}</span>
-            </div>
+            </span>
+            <span class="shrink-0 text-right">
+              <span class="block text-[0.9375rem] font-medium">{formatEuro(o.totale)}</span>
+              <span class="mt-1 block text-[0.6875rem] text-subtle">{formatData(o.data_ordine)}</span>
+            </span>
           </a>
         </li>
       {/each}

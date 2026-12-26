@@ -9,6 +9,7 @@ export const formatEuro = (n: number | null | undefined, maxDecimals = 2): strin
   new Intl.NumberFormat('it-IT', {
     style: 'currency',
     currency: 'EUR',
+    useGrouping: 'always',
     minimumFractionDigits: maxDecimals === 0 ? 0 : 2,
     maximumFractionDigits: maxDecimals
   }).format(Number(n) || 0);

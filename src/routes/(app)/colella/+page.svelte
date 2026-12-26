@@ -221,7 +221,7 @@
 {:else if loadError}
   <Card><p class="text-sm text-rose-700">{loadError}</p></Card>
 {:else}
-  <div class="space-y-8 fade-in">
+  <div class="space-y-8">
     {#if notice}
       <p class="rounded-2xl px-4 py-3 text-sm {noticeKind === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800'}" role="status">
         {notice}
@@ -238,7 +238,7 @@
     <div class="grid gap-6 xl:grid-cols-2">
       <Card>
         <h2 class="text-lg font-semibold mb-1">Spedisci dal nostro magazzino</h2>
-        <p class="text-sm text-[#3e4654] mb-4">Esce dalla nostra giacenza ed entra nella sua. I clienti restano i suoi.</p>
+        <p class="text-sm text-muted mb-4">Esce dalla nostra giacenza ed entra nella sua. I clienti restano i suoi.</p>
         <div class="grid gap-3 sm:grid-cols-[1fr_6rem]">
           <label class="block">
             <span class="mb-1 block text-sm font-medium">Prodotto</span>
@@ -265,7 +265,7 @@
 
       <Card>
         <h2 class="text-lg font-semibold mb-1">Quello che ha venduto</h2>
-        <p class="text-sm text-[#3e4654] mb-4">Scala solo la sua giacenza. Il prezzo è il suo, e puoi cambiarlo sulla riga.</p>
+        <p class="text-sm text-muted mb-4">Scala solo la sua giacenza. Il prezzo è il suo, e puoi cambiarlo sulla riga.</p>
         <div class="mb-3 grid gap-3 sm:grid-cols-2">
           <label class="block">
             <span class="mb-1 block text-sm font-medium">Data</span>
@@ -280,7 +280,7 @@
           {#each saleLines as line (line.key)}
             <li class="grid gap-2 sm:grid-cols-[1fr_5rem_6rem_auto] sm:items-end">
               <label class="block">
-                <span class="mb-1 block text-xs font-medium text-[#3e4654]">Prodotto</span>
+                <span class="mb-1 block text-xs font-medium text-muted">Prodotto</span>
                 <select class="field w-full" value={line.prodotto} onchange={(e) => pickSaleProduct(line.key, e.currentTarget.value)}>
                   <option value="">Scegli</option>
                   {#each products as product (product.id)}
@@ -289,11 +289,11 @@
                 </select>
               </label>
               <label class="block">
-                <span class="mb-1 block text-xs font-medium text-[#3e4654]">Pezzi</span>
+                <span class="mb-1 block text-xs font-medium text-muted">Pezzi</span>
                 <input class="field w-full" inputmode="numeric" bind:value={line.quantita} />
               </label>
               <label class="block">
-                <span class="mb-1 block text-xs font-medium text-[#3e4654]">Prezzo</span>
+                <span class="mb-1 block text-xs font-medium text-muted">Prezzo</span>
                 <input class="field w-full" inputmode="decimal" bind:value={line.prezzo} />
               </label>
               <button type="button" class="mb-1 grid h-11 w-11 place-items-center rounded-2xl text-rose-700 hover:bg-rose-50" aria-label="Togli riga" onclick={() => removeLine(line.key)}>
@@ -316,7 +316,7 @@
     <Card className="!p-0 overflow-hidden">
       <div class="px-5 pt-5 lg:px-6 lg:pt-6">
         <h2 class="text-lg font-semibold">I suoi prezzi</h2>
-        <p class="mt-1 mb-4 text-sm text-[#3e4654]">Si impostano una volta e si correggono quando cambia il prezzo a cui vende lui.</p>
+        <p class="mt-1 mb-4 text-sm text-muted">Si impostano una volta e si correggono quando cambia il prezzo a cui vende lui.</p>
       </div>
       <div class="table-scroll">
         <table class="w-full text-sm">
@@ -334,7 +334,7 @@
               <tr class="border-t border-black/5">
                 <td class="px-6 py-3 font-medium">
                   {product.nome}
-                  <span class="ml-1 text-xs font-normal text-[#4e5968]">{product.sku ?? ''}</span>
+                  <span class="ml-1 text-xs font-normal text-muted">{product.sku ?? ''}</span>
                 </td>
                 <td class="px-3 py-3 text-right tabular-nums">{ours.get(product.id) ?? 0}</td>
                 <td class="px-3 py-3 text-right tabular-nums">{stockOf(product.id)?.quantita ?? 0}</td>
@@ -354,7 +354,7 @@
     <Card className="!p-0 overflow-hidden">
       <h2 class="px-5 pt-5 text-lg font-semibold lg:px-6 lg:pt-6">Ultimi movimenti</h2>
       {#if moves.length === 0}
-        <p class="px-6 py-8 text-sm text-[#3e4654]">Ancora nessuna spedizione e nessuna vendita.</p>
+        <p class="px-6 py-8 text-sm text-muted">Ancora nessuna spedizione e nessuna vendita.</p>
       {:else}
         <div class="table-scroll mt-3">
           <table class="w-full text-sm">
@@ -377,7 +377,7 @@
                   <td class="px-6 py-3 text-right tabular-nums">
                     {move.tipo === 'vendita' ? formatEuro(move.importo) : '—'}
                     {#if move.tipo === 'vendita' && move.con_fattura !== true}
-                      <span class="ml-1 text-xs text-[#4e5968]">senza fattura</span>
+                      <span class="ml-1 text-xs text-muted">senza fattura</span>
                     {/if}
                   </td>
                 </tr>

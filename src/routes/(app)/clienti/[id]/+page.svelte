@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatEuro } from '$lib/utils/format';
   import { currentRole } from '$lib/stores/auth';
   import type { OrderStato } from '$lib/types/order';
   import { STATO_LABELS, STATO_BADGE_COLORS } from '$lib/types/order';
@@ -84,9 +85,6 @@
     }
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   function handleSaved() {
     pb.collection('clients')
@@ -132,19 +130,19 @@
   <title>{client?.ragione_sociale ?? 'Cliente'} | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <div class="flex items-center gap-3">
     <button
       type="button"
-      class="h-11 w-11 grid place-items-center rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
+      class="h-11 w-11 hidden place-items-center lg:grid rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
       onclick={() => goto('/clienti')}
       aria-label="Torna ai clienti"
     >
       <ArrowLeft class="h-5 w-5" />
     </button>
     <div class="min-w-0 flex-1">
-      <p class="text-xs text-[#6B7280]">Cliente</p>
-      <h1 class="text-xl sm:text-3xl font-bold tracking-tight truncate">{client?.ragione_sociale ?? '…'}</h1>
+      <p class="text-xs text-muted">Cliente</p>
+      <h1 class="text-xl sm:text-3xl font-normal tracking-tight truncate">{client?.ragione_sociale ?? '…'}</h1>
     </div>
     {#if client && !loading}
       <div class="flex items-center gap-2 shrink-0">
@@ -154,7 +152,7 @@
           </Button>
         {/if}
         {#if isAdmin}
-          <Button variant="ghost" size="sm" className="!text-rose-600 hover:!bg-rose-50" onclick={handleDelete} disabled={deleting}>
+          <Button variant="ghost" size="sm" className="!text-accent-strong hover:!bg-rose-50" onclick={handleDelete} disabled={deleting}>
             <Trash2 class="h-4 w-4" /><span class="hidden sm:inline">Elimina</span>
           </Button>
         {/if}
@@ -167,7 +165,7 @@
   {:else if !client}
     <Card>
       <div class="py-16 text-center">
-        <p class="text-sm text-[#6B7280]">Cliente non trovato</p>
+        <p class="text-sm text-muted">Cliente non trovato</p>
         <Button variant="ghost" className="mt-4" onclick={() => goto('/clienti')}>
           Torna ai clienti
         </Button>
@@ -178,7 +176,7 @@
       <!-- Card dati anagrafici -->
       <Card className="lg:col-span-2">
         <div class="flex items-start justify-between mb-4">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Dati anagrafici</h2>
+          <h2 class="text-sm font-medium text-ink">Dati anagrafici</h2>
           <Button
             variant="ghost"
             size="sm"
@@ -191,8 +189,8 @@
         </div>
         <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">Tipo</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">
+            <dt class="text-sm text-muted">Tipo</dt>
+            <dd class="text-sm font-medium text-ink">
               <span
                 class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {TIPO_BADGE_COLORS[
                   client.tipo as ClientTipo
@@ -203,31 +201,31 @@
             </dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">Partita IVA</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{client.partita_iva ?? '—'}</dd>
+            <dt class="text-sm text-muted">Partita IVA</dt>
+            <dd class="text-sm font-medium text-ink">{client.partita_iva ?? '—'}</dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">Codice SDI</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{client.codice_sdi ?? '—'}</dd>
+            <dt class="text-sm text-muted">Codice SDI</dt>
+            <dd class="text-sm font-medium text-ink">{client.codice_sdi ?? '—'}</dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">PEC</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{client.pec ?? '—'}</dd>
+            <dt class="text-sm text-muted">PEC</dt>
+            <dd class="text-sm font-medium text-ink">{client.pec ?? '—'}</dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">Codice fiscale</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{client.codice_fiscale ?? '—'}</dd>
+            <dt class="text-sm text-muted">Codice fiscale</dt>
+            <dd class="text-sm font-medium text-ink">{client.codice_fiscale ?? '—'}</dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">Referente</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{client.referente ?? '—'}</dd>
+            <dt class="text-sm text-muted">Referente</dt>
+            <dd class="text-sm font-medium text-ink">{client.referente ?? '—'}</dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2 sm:col-span-2">
-            <dt class="text-sm text-[#6B7280]">Indirizzo</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A] text-right sm:text-left">
+            <dt class="text-sm text-muted">Indirizzo</dt>
+            <dd class="text-sm font-medium text-ink text-right sm:text-left">
               {#if client.indirizzo || client.citta}
                 <span class="inline-flex items-center gap-1">
-                  <MapPin class="h-3.5 w-3.5 text-[#9CA3AF] flex-shrink-0" />
+                  <MapPin class="h-3.5 w-3.5 text-subtle flex-shrink-0" />
                   {[client.indirizzo, client.citta, client.cap, client.provincia]
                     .filter(Boolean)
                     .join(', ') || '—'}
@@ -238,17 +236,17 @@
             </dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">Telefono</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{client.telefono ?? '—'}</dd>
+            <dt class="text-sm text-muted">Telefono</dt>
+            <dd class="text-sm font-medium text-ink">{client.telefono ?? '—'}</dd>
           </div>
           <div class="flex justify-between sm:block sm:space-x-2">
-            <dt class="text-sm text-[#6B7280]">Email</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{client.email ?? '—'}</dd>
+            <dt class="text-sm text-muted">Email</dt>
+            <dd class="text-sm font-medium text-ink">{client.email ?? '—'}</dd>
           </div>
           {#if isAdmin}
             <div class="flex justify-between sm:block sm:space-x-2 sm:col-span-2">
-              <dt class="text-sm text-[#6B7280]">Agente</dt>
-              <dd class="text-sm font-medium text-[#1A1A1A]">
+              <dt class="text-sm text-muted">Agente</dt>
+              <dd class="text-sm font-medium text-ink">
                 <select
                   class="field w-auto"
                   value={client.agente ?? ''}
@@ -263,8 +261,8 @@
             </div>
           {:else if client.expand?.agente}
             <div class="flex justify-between sm:block sm:space-x-2 sm:col-span-2">
-              <dt class="text-sm text-[#6B7280]">Agente</dt>
-              <dd class="text-sm font-medium text-[#1A1A1A]">
+              <dt class="text-sm text-muted">Agente</dt>
+              <dd class="text-sm font-medium text-ink">
                 {client.expand.agente.nome
                   ? [client.expand.agente.nome, client.expand.agente.cognome].filter(Boolean).join(' ')
                   : client.expand.agente.email ?? '—'}
@@ -301,10 +299,10 @@
           <ul class="divide-y divide-black/5 -mx-2">
             {#each orders.slice(0, 10) as o (o.id)}
               <li>
-                <a href="/ordini/{o.id}" class="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 hover:bg-[#FFFDE7] transition-colors min-h-[52px]">
+                <a href="/ordini/{o.id}" class="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 hover:bg-wash transition-colors min-h-[52px]">
                   <span class="min-w-0">
                     <span class="block text-sm font-medium truncate">{o.numero_ordine ?? '—'}</span>
-                    <span class="block text-xs text-[#6B7280]">{formatDate(o.data_ordine)}</span>
+                    <span class="block text-xs text-muted">{formatDate(o.data_ordine)}</span>
                   </span>
                   <span class="flex items-center gap-3 shrink-0">
                     <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {STATO_BADGE_COLORS[o.stato as OrderStato] ?? 'bg-gray-100'}">
@@ -318,21 +316,21 @@
           </ul>
         {/if}
         {#if orders.length === 0}
-          <p class="py-8 text-center text-sm text-[#6B7280]">Nessun ordine</p>
+          <p class="py-8 text-center text-sm text-muted">Nessun ordine</p>
         {:else if orders.length > 10}
-          <p class="mt-2 text-xs text-[#6B7280]">Mostrati gli ultimi 10 ordini</p>
+          <p class="mt-2 text-xs text-muted">Mostrati gli ultimi 10 ordini</p>
         {/if}
       </Card>
 
       <!-- Card note -->
       <Card>
-        <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Note e comunicazioni</h2>
+        <h2 class="text-sm font-medium text-ink mb-4">Note e comunicazioni</h2>
         {#if client.note}
-          <div class="text-sm text-[#1A1A1A] whitespace-pre-line break-words">
+          <div class="text-sm text-ink whitespace-pre-line break-words">
             {client.note}
           </div>
         {:else}
-          <p class="text-sm text-[#6B7280]">Nessuna nota</p>
+          <p class="text-sm text-muted">Nessuna nota</p>
         {/if}
       </Card>
     </div>

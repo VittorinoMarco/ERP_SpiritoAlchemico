@@ -73,7 +73,7 @@ export const STATO_LABELS: Record<CrmStato, string> = {
 
 export const STATO_BADGE_COLORS: Record<CrmStato, string> = {
   da_contattare: 'bg-gray-100 text-gray-700',
-  da_chiamare: 'bg-[#F5D547]/90 text-[#1A1A1A]',
+  da_chiamare: 'bg-accent/90 text-white',
   contattato: 'bg-sky-100 text-sky-800',
   in_trattativa: 'bg-orange-100 text-orange-800',
   acquisito: 'bg-emerald-100 text-emerald-800',

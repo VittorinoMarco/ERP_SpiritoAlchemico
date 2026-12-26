@@ -3,19 +3,14 @@
   export let sottotitolo: string | undefined = undefined;
 </script>
 
-<section class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+<section class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
   <div class="min-w-0">
-    <h1 class="text-2xl sm:text-3xl lg:text-4xl font-bold text-[#1A1A1A] tracking-tight">
-      {titolo}
-    </h1>
+    <h1 class="hidden lg:block">{titolo}</h1>
     {#if sottotitolo}
-      <p class="mt-1.5 text-sm text-[#6B7280] max-w-2xl">
-        {sottotitolo}
-      </p>
+      <p class="hidden max-w-2xl px-1 text-center text-xs text-muted lg:mt-1 lg:px-0 lg:block lg:text-left lg:text-[0.9375rem]">{sottotitolo}</p>
     {/if}
   </div>
-  <!-- Azioni della pagina (bottoni, filtri rapidi…) -->
-  <div class="flex flex-wrap items-center gap-2 empty:hidden">
+  <div class="flex flex-wrap items-center justify-center gap-2 empty:hidden lg:justify-end">
     <slot />
   </div>
 </section>

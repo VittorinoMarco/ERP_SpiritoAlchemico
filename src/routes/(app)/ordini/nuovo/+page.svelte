@@ -4,15 +4,12 @@
   import { page } from '$app/stores';
   import { pb } from '$lib/pocketbase';
   import { currentRole, currentUser, displayName } from '$lib/stores/auth';
-  import Card from '$lib/components/ui/Card.svelte';
-  import Button from '$lib/components/ui/Button.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
-  import { Plus, Trash2, Search, X, Minus, TriangleAlert, Check } from 'lucide-svelte';
-  import type { Client } from '$lib/types/client';
+  import { Plus, Search, Minus, TriangleAlert, Check, UserPlus } from 'lucide-svelte';
+  import { TIPO_LABELS, type Client, type ClientTipo } from '$lib/types/client';
   import type { Product } from '$lib/types/product';
   import type { OrderCanale } from '$lib/types/order';
-  import { CANALE_LABELS } from '$lib/types/order';
   import { formatEuro } from '$lib/utils/format';
   import {
     createOrderWithItems,
@@ -25,31 +22,43 @@
   import { eseguiScaricoMagazzino, ripristinaGiacenzaDaOrdine } from '$lib/utils/inventoryCarico';
 
   type LineItem = {
-    id: string;
     prodotto: string;
     quantita: number;
     prezzo_unitario: number;
     sconto_percentuale: number;
     totale_riga: number;
   };
+  type Venditore = 'diretto' | 'agente' | 'esterno';
+
+  const LISTINI: { id: OrderCanale; label: string }[] = [
+    { id: 'horeca', label: 'Bar e locali' },
+    { id: 'ecommerce', label: 'Online' },
+    { id: 'diretto', label: 'Listino' }
+  ];
 
   let clients: Client[] = [];
   let products: Product[] = [];
   let stock = new Map<string, number>();
   let agents: { id: string; name: string }[] = [];
+  let esterni: { id: string; nome: string; tipo?: string; paese?: string; citta?: string }[] = [];
   let loading = true;
   let loadError = '';
 
   let clientSearch = '';
   let selectedClient: Client | null = null;
-  let clientOpen = false;
-  let clientBox: HTMLElement;
+  let newClient: { ragione_sociale: string; tipo: ClientTipo; telefono: string; citta: string; email: string; partita_iva: string } | null = null;
+  let clientError = '';
+  let creatingClient = false;
 
+  let productSearch = '';
   let lineItems: LineItem[] = [];
   let canale: OrderCanale = 'horeca';
   let conFattura = true;
+  let venditore: Venditore = 'diretto';
+  let venditoreTouched = false;
   let agenteId = '';
-  let agenteTouched = false;
+  let esternoId = '';
+  let assegnaCliente = true;
   let note = '';
   let ivaPercentuale = 22;
   let saving = false;
@@ -58,31 +67,37 @@
   $: isAdmin = $currentRole === 'admin';
   $: isAgente = $currentRole === 'agente';
 
+  $: q = clientSearch.trim().toLowerCase();
   $: filteredClients = clients
-    .filter((c) => {
-      const q = clientSearch.trim().toLowerCase();
-      if (!q) return true;
-      return (
-        c.ragione_sociale?.toLowerCase().includes(q) ||
-        c.email?.toLowerCase().includes(q) ||
-        c.citta?.toLowerCase().includes(q)
-      );
-    })
-    .slice(0, 30);
+    .filter((c) => !q || [c.ragione_sociale, c.email, c.citta, c.telefono].some((v) => v?.toLowerCase().includes(q)))
+    .slice(0, q ? 8 : 5);
 
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  $: duplicato = newClient?.ragione_sociale.trim()
+    ? clients.find(
+        (c) =>
+          norm(c.ragione_sociale) === norm(newClient!.ragione_sociale) ||
+          (!!newClient!.email.trim() && c.email?.toLowerCase() === newClient!.email.trim().toLowerCase())
+      )
+    : undefined;
+
+  $: productQ = productSearch.trim().toLowerCase();
+  $: visibleProducts = products.filter((p) => !productQ || `${p.nome} ${p.sku}`.toLowerCase().includes(productQ));
+  $: lineByProduct = new Map(lineItems.map((l) => [l.prodotto, l]));
+
+  $: bottiglie = lineItems.reduce((s, l) => s + l.quantita, 0);
   $: totaleImponibile = roundMoney(lineItems.reduce((s, r) => s + r.totale_riga, 0));
   $: iva = roundMoney(totaleImponibile * (ivaPercentuale / 100));
   $: totaleOrdine = roundMoney(totaleImponibile + iva);
-
-  $: shortLines = lineItems.filter((l) => l.prodotto && l.quantita > (stock.get(l.prodotto) ?? 0));
+  $: shortLines = lineItems.filter((l) => l.quantita > (stock.get(l.prodotto) ?? 0));
 
   function productById(id: string) {
     return products.find((p) => p.id === id);
   }
 
   function priceFor(p: Product, c: OrderCanale): number {
-    if (c === 'horeca') return p.prezzo_horeca ?? p.prezzo_listino ?? 0;
-    if (c === 'ecommerce') return p.prezzo_ecommerce ?? p.prezzo_listino ?? 0;
+    if (c === 'horeca') return p.prezzo_horeca || p.prezzo_listino || 0;
+    if (c === 'ecommerce') return p.prezzo_ecommerce || p.prezzo_listino || 0;
     return p.prezzo_listino ?? 0;
   }
 
@@ -90,75 +105,84 @@
     return { ...l, totale_riga: lineTotal(l.quantita, l.prezzo_unitario, l.sconto_percentuale) };
   }
 
-  function addLine() {
-    const first = products[0];
-    if (!first) return;
-    const price = priceFor(first, canale);
-    lineItems = [
-      ...lineItems,
-      recalc({
-        id: crypto.randomUUID(),
-        prodotto: first.id,
-        quantita: 1,
-        prezzo_unitario: price,
-        sconto_percentuale: 0,
-        totale_riga: price
-      })
-    ];
+  function setQty(p: Product, qty: number) {
+    const n = Math.max(0, Math.floor(Number.isFinite(qty) ? qty : 0));
+    const current = lineItems.find((l) => l.prodotto === p.id);
+    if (n === 0) {
+      lineItems = lineItems.filter((l) => l.prodotto !== p.id);
+    } else if (current) {
+      lineItems = lineItems.map((l) => (l.prodotto === p.id ? recalc({ ...l, quantita: n }) : l));
+    } else {
+      const price = priceFor(p, canale);
+      lineItems = [...lineItems, recalc({ prodotto: p.id, quantita: n, prezzo_unitario: price, sconto_percentuale: 0, totale_riga: price })];
+    }
+    error = '';
   }
 
-  function removeLine(id: string) {
-    lineItems = lineItems.filter((l) => l.id !== id);
-  }
-
-  function setProduct(id: string, productId: string) {
-    lineItems = lineItems.map((l) => {
-      if (l.id !== id) return l;
-      const p = productById(productId);
-      return recalc({ ...l, prodotto: productId, prezzo_unitario: p ? priceFor(p, canale) : 0 });
-    });
-  }
-
-  function setNum(id: string, field: 'quantita' | 'prezzo_unitario' | 'sconto_percentuale', raw: string) {
+  function setNum(id: string, field: 'prezzo_unitario' | 'sconto_percentuale', raw: string) {
     let n = Number(String(raw).replace(',', '.'));
     if (!Number.isFinite(n) || n < 0) n = 0;
-    if (field === 'quantita') n = Math.floor(n);
     if (field === 'sconto_percentuale') n = Math.min(100, n);
-    lineItems = lineItems.map((l) => (l.id === id ? recalc({ ...l, [field]: n }) : l));
+    lineItems = lineItems.map((l) => (l.prodotto === id ? recalc({ ...l, [field]: n }) : l));
   }
 
-  function bump(id: string, delta: number) {
-    lineItems = lineItems.map((l) =>
-      l.id === id ? recalc({ ...l, quantita: Math.max(1, l.quantita + delta) }) : l
-    );
-  }
-
-  /** Cambio canale: riallinea i prezzi listino di tutte le righe (solo qui, non a ogni modifica). */
-  function onCanaleChange() {
+  function setCanale(c: OrderCanale) {
+    canale = c;
     lineItems = lineItems.map((l) => {
       const p = productById(l.prodotto);
-      return p ? recalc({ ...l, prezzo_unitario: priceFor(p, canale) }) : l;
+      return p ? recalc({ ...l, prezzo_unitario: priceFor(p, c) }) : l;
     });
   }
 
   function pickClient(c: Client) {
     selectedClient = c;
+    newClient = null;
     clientSearch = '';
-    clientOpen = false;
-    if (c.agente && !agenteTouched && isAdmin) agenteId = c.agente;
-    if (c.tipo === 'horeca' || c.tipo === 'ecommerce') {
-      canale = c.tipo;
-      onCanaleChange();
+    error = '';
+    if (isAdmin && !venditoreTouched) {
+      agenteId = c.agente ?? '';
+      venditore = c.agente ? 'agente' : 'diretto';
     }
+    setCanale(c.tipo === 'ecommerce' ? 'ecommerce' : c.tipo === 'distributore' ? 'diretto' : 'horeca');
   }
 
-  function clearClient() {
-    selectedClient = null;
-    clientOpen = true;
+  function startNewClient() {
+    clientError = '';
+    newClient = { ragione_sociale: clientSearch.trim(), tipo: 'horeca', telefono: '', citta: '', email: '', partita_iva: '' };
   }
 
-  function onWindowClick(e: MouseEvent) {
-    if (clientOpen && clientBox && !clientBox.contains(e.target as Node)) clientOpen = false;
+  async function createClient() {
+    if (!newClient || creatingClient) return;
+    clientError = '';
+    const nome = newClient.ragione_sociale.trim();
+    const email = newClient.email.trim();
+    if (!nome) {
+      clientError = 'Scrivi il nome del cliente.';
+      return;
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      clientError = 'L’email non è scritta bene.';
+      return;
+    }
+    creatingClient = true;
+    try {
+      const created = (await pb.collection('clients').create({
+        ragione_sociale: nome,
+        tipo: newClient.tipo,
+        telefono: newClient.telefono.trim() || undefined,
+        citta: newClient.citta.trim() || undefined,
+        email: email || undefined,
+        partita_iva: newClient.partita_iva.trim() || undefined,
+        // Un agente può creare solo clienti suoi.
+        agente: isAgente ? $currentUser?.id : undefined
+      })) as unknown as Client;
+      clients = [...clients, created].sort((a, b) => a.ragione_sociale.localeCompare(b.ragione_sociale));
+      pickClient(created);
+    } catch (e: any) {
+      clientError = e?.message ?? 'Cliente non salvato.';
+    } finally {
+      creatingClient = false;
+    }
   }
 
   onMount(async () => {
@@ -179,13 +203,16 @@
       }
       stock = m;
       if (isAdmin) {
-        const usersList = await pb.collection('users').getFullList({ filter: 'ruolo = "agente"' });
+        const [usersList, esterniList] = await Promise.all([
+          pb.collection('users').getFullList({ filter: 'ruolo = "agente"' }),
+          pb.collection('agenti_esterni').getFullList({ sort: 'nome' }).catch(() => [])
+        ]);
         agents = usersList.map((u: any) => ({
           id: u.id,
           name: u.nome ? [u.nome, u.cognome].filter(Boolean).join(' ') : u.email
         }));
+        esterni = (esterniList as any[]).filter((e) => e.attivo !== false);
       }
-      if (isAgente && $currentUser?.id) agenteId = $currentUser.id;
       const preId = $page.url.searchParams.get('cliente');
       const pre = preId ? clients.find((c) => c.id === preId) : undefined;
       if (pre) pickClient(pre);
@@ -198,15 +225,19 @@
 
   function validate(): boolean {
     if (!selectedClient) {
-      error = 'Seleziona un cliente.';
+      error = newClient ? 'Salva prima il nuovo cliente.' : 'Scegli chi compra (passo 1).';
       return false;
     }
     if (lineItems.length === 0) {
-      error = 'Aggiungi almeno un prodotto.';
+      error = 'Aggiungi almeno una bottiglia (passo 2).';
       return false;
     }
-    if (lineItems.some((l) => !l.prodotto || l.quantita <= 0)) {
-      error = 'Ogni riga deve avere un prodotto e una quantità maggiore di zero.';
+    if (isAdmin && venditore === 'agente' && !agenteId) {
+      error = 'Scegli quale agente ha venduto (passo 3).';
+      return false;
+    }
+    if (isAdmin && venditore === 'esterno' && !esternoId) {
+      error = 'Scegli l’agente esterno o l’importatore (passo 3).';
       return false;
     }
     return true;
@@ -256,7 +287,8 @@
         {
           numero_ordine: newOrderNumber(),
           cliente: selectedClient.id,
-          agente: agenteId || undefined,
+          agente: (isAgente ? $currentUser?.id : venditore === 'agente' ? agenteId : '') || undefined,
+          agente_esterno: isAdmin && venditore === 'esterno' ? esternoId : undefined,
           stato: 'bozza',
           canale,
           totale: totaleOrdine,
@@ -275,6 +307,10 @@
         }))
       );
       createdId = created.id;
+
+      if (isAdmin && venditore === 'agente' && agenteId && !selectedClient.agente && assegnaCliente) {
+        await pb.collection('clients').update(selectedClient.id, { agente: agenteId }).catch(() => {});
+      }
 
       if (conferma) {
         try {
@@ -313,319 +349,254 @@
   }
 </script>
 
-<svelte:window onclick={onWindowClick} />
-<svelte:head><title>Nuovo ordine | ERP Spirito Alchemico</title></svelte:head>
+<svelte:head><title>Nuovo ordine · Spirito Alchemico</title></svelte:head>
 
 <PageHeader
   titolo="Nuovo ordine"
-  sottotitolo={isAgente
-    ? 'Compila l’ordine e invialo: l’amministrazione lo confermerà e impegnerà il magazzino.'
-    : 'Scegli il cliente, aggiungi i prodotti e conferma.'}
->
-  <Button variant="ghost" onclick={() => goto('/ordini')}>Annulla</Button>
-</PageHeader>
+  sottotitolo={isAgente ? 'Invia l’ordine: l’ufficio lo conferma e prepara la merce.' : 'Chi compra, cosa, chi ha venduto. Poi conferma.'}
+/>
 
 {#if loading}
-  <div class="py-24 grid place-items-center"><Spinner /></div>
+  <Spinner label="Carico clienti e bottiglie…" />
 {:else if loadError}
-  <Card><p class="text-sm text-rose-600">{loadError}</p></Card>
+  <p class="card p-4 text-sm font-semibold text-accent-strong">{loadError}</p>
 {:else}
-  <div class="grid gap-5 xl:grid-cols-[1fr_360px] items-start fade-in">
-    <div class="space-y-5 min-w-0">
-      <!-- Cliente -->
-      <Card className={clientOpen ? 'relative z-30' : ''}>
-        <h2 class="text-sm font-semibold mb-3">1 · Cliente</h2>
-        <div class="relative" bind:this={clientBox}>
-          {#if selectedClient}
-            <div class="flex items-center justify-between gap-3 rounded-2xl bg-[#FFF3CD] px-4 py-3">
-              <div class="min-w-0">
-                <p class="font-semibold truncate">{selectedClient.ragione_sociale}</p>
-                <p class="text-xs text-[#6B7280] truncate">
-                  {[selectedClient.citta, selectedClient.email].filter(Boolean).join(' · ') || '—'}
+  <div class="mx-auto max-w-3xl space-y-4 pb-32 lg:pb-28">
+    <!-- 1. Cliente -->
+    <section class="card p-4 sm:p-5">
+      <h2 class="mb-3 flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-full bg-navy text-sm text-white">1</span> Chi compra</h2>
+
+      {#if selectedClient}
+        <div class="flex items-center gap-3 rounded-[18px] bg-navy-soft p-3">
+          <span class="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-navy font-medium text-white">
+            {selectedClient.ragione_sociale.slice(0, 2).toUpperCase()}
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="truncate font-medium">{selectedClient.ragione_sociale}</p>
+            <p class="truncate text-[13px] font-semibold text-muted">
+              {[TIPO_LABELS[selectedClient.tipo], selectedClient.citta].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          <button type="button" class="min-h-10 rounded-full border border-line bg-white px-4 text-sm font-medium" onclick={() => (selectedClient = null)}>Cambia</button>
+        </div>
+      {:else if newClient}
+        <div class="space-y-3">
+          <p class="text-sm font-semibold text-subtle">Bastano nome e tipo. Il resto si può aggiungere dopo.</p>
+          <label class="block">
+            <span class="mb-1 block text-[13px] font-medium">Nome del locale o ragione sociale</span>
+            <input class="field" bind:value={newClient.ragione_sociale} placeholder="Es. Bar Centrale" />
+          </label>
+          <div class="segmented" role="group" aria-label="Tipo di cliente">
+            {#each [['horeca', 'Locale'], ['ecommerce', 'Privato'], ['distributore', 'Distributore']] as [id, label]}
+              <button type="button" class="segment {newClient.tipo === id ? 'segment-active' : ''}" onclick={() => newClient && (newClient.tipo = id as ClientTipo)}>{label}</button>
+            {/each}
+          </div>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <input class="field" type="tel" bind:value={newClient.telefono} placeholder="Telefono" aria-label="Telefono" />
+            <input class="field" bind:value={newClient.citta} placeholder="Città" aria-label="Città" />
+            <input class="field" type="email" bind:value={newClient.email} placeholder="Email" aria-label="Email" />
+            <input class="field" bind:value={newClient.partita_iva} placeholder="Partita IVA" aria-label="Partita IVA" />
+          </div>
+          {#if duplicato}
+            <div class="rounded-2xl border border-peach bg-accent-soft p-3 text-sm font-semibold">
+              Esiste già «{duplicato.ragione_sociale}».
+              <button type="button" class="ml-1 font-medium underline" onclick={() => duplicato && pickClient(duplicato)}>Usa questo</button>
+            </div>
+          {/if}
+          {#if clientError}<p class="text-sm font-medium text-accent-strong" role="alert">{clientError}</p>{/if}
+          <div class="flex gap-2">
+            <button type="button" class="min-h-12 flex-1 rounded-full bg-navy px-5 text-sm font-medium text-white disabled:opacity-60" onclick={createClient} disabled={creatingClient}>
+              {creatingClient ? 'Salvo…' : 'Salva cliente'}
+            </button>
+            <button type="button" class="min-h-12 rounded-full border border-line bg-white px-5 text-sm font-medium" onclick={() => (newClient = null)}>Annulla</button>
+          </div>
+        </div>
+      {:else}
+        <div class="relative">
+          <Search class="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+          <input type="search" class="field !pl-11" placeholder="Cerca per nome, città o telefono" bind:value={clientSearch} autocomplete="off" />
+        </div>
+        <ul class="mt-2 divide-y divide-line">
+          {#each filteredClients as c (c.id)}
+            <li>
+              <button type="button" class="flex min-h-14 w-full items-center gap-3 py-2 text-left" onclick={() => pickClient(c)}>
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-wash text-sm font-medium text-navy">{c.ragione_sociale.slice(0, 2).toUpperCase()}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-medium">{c.ragione_sociale}</span>
+                  <span class="block truncate text-[13px] font-semibold text-subtle">{[TIPO_LABELS[c.tipo], c.citta].filter(Boolean).join(' · ')}</span>
+                </span>
+              </button>
+            </li>
+          {:else}
+            <li class="py-3 text-sm font-semibold text-subtle">Nessun cliente con questo nome.</li>
+          {/each}
+        </ul>
+        <button type="button" class="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-dashed border-line-strong text-sm font-medium text-navy" onclick={startNewClient}>
+          <UserPlus class="h-4 w-4" /> {clientSearch.trim() ? `Crea «${clientSearch.trim()}»` : 'Nuovo cliente'}
+        </button>
+      {/if}
+    </section>
+
+    <!-- 2. Bottiglie -->
+    <section class="card p-4 sm:p-5">
+      <h2 class="mb-3 flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-full bg-navy text-sm text-white">2</span> Cosa compra</h2>
+      <p class="mb-2 text-[13px] font-medium text-subtle">Prezzi applicati (IVA esclusa)</p>
+      <div class="segmented mb-3" role="group" aria-label="Listino">
+        {#each LISTINI as l}
+          <button type="button" class="segment {canale === l.id ? 'segment-active' : ''}" onclick={() => setCanale(l.id)}>{l.label}</button>
+        {/each}
+      </div>
+      {#if products.length > 8}
+        <input type="search" class="field mb-2" placeholder="Cerca bottiglia" bind:value={productSearch} />
+      {/if}
+
+      <ul class="space-y-2">
+        {#each visibleProducts as p (p.id)}
+          {@const line = lineByProduct.get(p.id)}
+          {@const avail = stock.get(p.id) ?? 0}
+          <li class="rounded-[18px] border p-3 {line ? 'border-navy bg-navy-soft/50' : 'border-line'}">
+            <div class="flex items-center gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium">{p.nome}</p>
+                <p class="text-[13px] font-semibold text-subtle">
+                  {formatEuro(line ? line.prezzo_unitario : priceFor(p, canale))} ·
+                  <span class={line && line.quantita > avail ? 'text-accent-strong' : ''}>{avail} disponibili</span>
                 </p>
               </div>
-              <button
-                type="button"
-                class="p-2 rounded-xl hover:bg-black/5 shrink-0"
-                aria-label="Cambia cliente"
-                onclick={clearClient}
-              >
-                <X class="h-4 w-4" />
-              </button>
-            </div>
-          {:else}
-            <div class="relative">
-              <Search class="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9CA3AF]" />
-              <input
-                type="search"
-                class="field w-full pl-11"
-                placeholder="Cerca cliente per nome, città o email…"
-                bind:value={clientSearch}
-                onfocus={() => (clientOpen = true)}
-                oninput={() => (clientOpen = true)}
-                autocomplete="off"
-              />
-            </div>
-            {#if clientOpen}
-              <ul
-                class="absolute z-20 mt-2 w-full max-h-72 overflow-auto rounded-2xl bg-white shadow-xl border border-black/5 p-1"
-                role="listbox"
-              >
-                {#each filteredClients as c (c.id)}
-                  <li>
-                    <button
-                      type="button"
-                      class="w-full text-left rounded-xl px-3 py-2.5 hover:bg-[#FFF3CD] min-h-[44px]"
-                      onclick={() => pickClient(c)}
-                    >
-                      <span class="block text-sm font-medium truncate">{c.ragione_sociale}</span>
-                      <span class="block text-xs text-[#6B7280] truncate">
-                        {[c.citta, c.email].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                {:else}
-                  <li class="px-3 py-4 text-sm text-[#6B7280]">
-                    Nessun cliente trovato.
-                    <a href="/clienti" class="underline">Crea un cliente</a>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          {/if}
-        </div>
-      </Card>
-
-      <!-- Righe -->
-      <Card>
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-semibold">2 · Prodotti</h2>
-          <Button size="sm" variant="secondary" onclick={addLine} disabled={products.length === 0}>
-            <Plus class="h-4 w-4" /> Aggiungi
-          </Button>
-        </div>
-
-        {#if lineItems.length === 0}
-          <button
-            type="button"
-            class="w-full rounded-2xl border-2 border-dashed border-black/10 py-10 text-sm text-[#6B7280] hover:border-[#F5D547] hover:bg-[#FFFDF0] transition"
-            onclick={addLine}
-          >
-            Tocca per aggiungere il primo prodotto
-          </button>
-        {:else}
-          <ul class="space-y-3">
-            {#each lineItems as l (l.id)}
-              {@const avail = stock.get(l.prodotto) ?? 0}
-              <li class="rounded-2xl border border-black/[0.06] bg-white p-3 sm:p-4">
-                <div class="flex items-start gap-2">
-                  <select
-                    class="field flex-1 min-w-0"
-                    value={l.prodotto}
-                    onchange={(e) => setProduct(l.id, e.currentTarget.value)}
-                    aria-label="Prodotto"
-                  >
-                    {#each products as p (p.id)}
-                      <option value={p.id}>{p.nome} ({p.sku})</option>
-                    {/each}
-                  </select>
-                  <button
-                    type="button"
-                    class="h-11 w-11 shrink-0 grid place-items-center rounded-2xl text-rose-600 hover:bg-rose-50"
-                    aria-label="Rimuovi riga"
-                    onclick={() => removeLine(l.id)}
-                  >
-                    <Trash2 class="h-4 w-4" />
+              {#if line}
+                <div class="flex shrink-0 items-center gap-1">
+                  <button type="button" class="grid h-11 w-11 place-items-center rounded-full border border-line bg-white" aria-label="Togli una bottiglia di {p.nome}" onclick={() => setQty(p, line.quantita - 1)}>
+                    <Minus class="h-4 w-4" />
+                  </button>
+                  <input
+                    class="h-11 w-12 rounded-xl border border-line bg-white text-center text-base font-medium"
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    value={line.quantita}
+                    aria-label="Quantità di {p.nome}"
+                    onchange={(e) => setQty(p, e.currentTarget.valueAsNumber)}
+                  />
+                  <button type="button" class="grid h-11 w-11 place-items-center rounded-full bg-navy text-white" aria-label="Aggiungi una bottiglia di {p.nome}" onclick={() => setQty(p, line.quantita + 1)}>
+                    <Plus class="h-4 w-4" />
                   </button>
                 </div>
-
-                <div class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
-                  <div class="col-span-2 sm:col-span-1">
-                    <span class="block text-xs text-[#6B7280] mb-1">Quantità</span>
-                    <div class="flex items-center gap-1">
-                      <button
-                        type="button"
-                        class="h-11 w-11 shrink-0 grid place-items-center rounded-2xl bg-black/[0.04] hover:bg-black/[0.08]"
-                        aria-label="Diminuisci"
-                        onclick={() => bump(l.id, -1)}
-                      >
-                        <Minus class="h-4 w-4" />
-                      </button>
-                      <input
-                        class="field w-full text-center px-1"
-                        type="number"
-                        inputmode="numeric"
-                        min="1"
-                        value={l.quantita}
-                        oninput={(e) => setNum(l.id, 'quantita', e.currentTarget.value)}
-                      />
-                      <button
-                        type="button"
-                        class="h-11 w-11 shrink-0 grid place-items-center rounded-2xl bg-black/[0.04] hover:bg-black/[0.08]"
-                        aria-label="Aumenta"
-                        onclick={() => bump(l.id, 1)}
-                      >
-                        <Plus class="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <label class="block">
-                    <span class="block text-xs text-[#6B7280] mb-1">Prezzo unit. (€)</span>
-                    <input
-                      class="field w-full"
-                      type="number"
-                      inputmode="decimal"
-                      step="0.01"
-                      min="0"
-                      value={l.prezzo_unitario}
-                      oninput={(e) => setNum(l.id, 'prezzo_unitario', e.currentTarget.value)}
-                    />
-                  </label>
-                  <label class="block">
-                    <span class="block text-xs text-[#6B7280] mb-1">Sconto %</span>
-                    <input
-                      class="field w-full"
-                      type="number"
-                      inputmode="decimal"
-                      step="0.5"
-                      min="0"
-                      max="100"
-                      value={l.sconto_percentuale}
-                      oninput={(e) => setNum(l.id, 'sconto_percentuale', e.currentTarget.value)}
-                    />
-                  </label>
-                  <div class="col-span-2 sm:col-span-1 text-right">
-                    <span class="block text-xs text-[#6B7280] mb-1">Totale riga</span>
-                    <span class="text-lg font-bold">{formatEuro(l.totale_riga)}</span>
-                  </div>
-                </div>
-
-                <p
-                  class="mt-2 text-xs flex items-center gap-1.5 {l.quantita > avail
-                    ? 'text-rose-600 font-medium'
-                    : 'text-[#6B7280]'}"
-                >
-                  {#if l.quantita > avail}<TriangleAlert class="h-3.5 w-3.5" />{/if}
-                  Disponibili in magazzino: {avail}
-                </p>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </Card>
-
-      <!-- Dettagli -->
-      <Card>
-        <h2 class="text-sm font-semibold mb-3">3 · Dettagli</h2>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div class="sm:col-span-2">
-            <span class="block text-xs text-[#6B7280] mb-1">Documento</span>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                class="min-h-11 rounded-2xl text-sm font-medium {conFattura ? 'bg-[#1A1A1A] text-white' : 'bg-white border border-black/10'}"
-                onclick={() => (conFattura = true)}
-              >
-                Con fattura
-              </button>
-              <button
-                type="button"
-                class="min-h-11 rounded-2xl text-sm font-medium {!conFattura ? 'bg-[#1A1A1A] text-white' : 'bg-white border border-black/10'}"
-                onclick={() => (conFattura = false)}
-              >
-                Senza fattura
-              </button>
+              {:else}
+                <button type="button" class="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-wash px-4 text-sm font-medium" aria-label="Aggiungi {p.nome}" onclick={() => setQty(p, 1)}>
+                  <Plus class="h-4 w-4" /> Aggiungi
+                </button>
+              {/if}
             </div>
-            <p class="text-xs text-[#6B7280] mt-1.5">
-              {conFattura
-                ? 'Si emette solo la proforma. La fattura PDF, se arriva, si allega all’ordine.'
-                : 'Nessuna fattura. La provvigione matura alla consegna e la vendita resta nel non fatturato.'}
-            </p>
-          </div>
-          <label class="block">
-            <span class="block text-xs text-[#6B7280] mb-1">Canale (listino prezzi)</span>
-            <select class="field w-full" bind:value={canale} onchange={onCanaleChange}>
-              {#each Object.entries(CANALE_LABELS) as [k, v]}
-                <option value={k}>{v}</option>
-              {/each}
-            </select>
-          </label>
-          <label class="block">
-            <span class="block text-xs text-[#6B7280] mb-1">IVA %</span>
-            <input
-              class="field w-full"
-              type="number"
-              inputmode="decimal"
-              min="0"
-              max="100"
-              bind:value={ivaPercentuale}
-            />
-          </label>
-          {#if isAdmin}
-            <label class="block sm:col-span-2">
-              <span class="block text-xs text-[#6B7280] mb-1">Agente</span>
-              <select
-                class="field w-full"
-                bind:value={agenteId}
-                onchange={() => (agenteTouched = true)}
-              >
-                <option value="">Nessun agente (vendita diretta)</option>
-                {#each agents as a}
-                  <option value={a.id}>{a.name}</option>
-                {/each}
-              </select>
-            </label>
-          {:else if isAgente}
-            <p class="sm:col-span-2 text-xs text-[#6B7280]">
-              Agente: <span class="font-medium text-[#1A1A1A]">{displayName($currentUser)}</span>
-            </p>
-          {/if}
-          <label class="block sm:col-span-2">
-            <span class="block text-xs text-[#6B7280] mb-1">Note</span>
-            <textarea class="field w-full" rows="3" bind:value={note} placeholder="Indicazioni di consegna, accordi…"></textarea>
-          </label>
+            {#if line}
+              <details class="mt-2">
+                <summary class="cursor-pointer text-[13px] font-medium text-accent-strong">
+                  Cambia prezzo o sconto{line.sconto_percentuale ? ` · sconto ${line.sconto_percentuale}%` : ''}
+                </summary>
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                  <label class="block">
+                    <span class="mb-1 block text-xs font-medium text-subtle">Prezzo a bottiglia €</span>
+                    <input class="field" type="number" inputmode="decimal" step="0.01" min="0" value={line.prezzo_unitario} onchange={(e) => setNum(p.id, 'prezzo_unitario', e.currentTarget.value)} />
+                  </label>
+                  <label class="block">
+                    <span class="mb-1 block text-xs font-medium text-subtle">Sconto %</span>
+                    <input class="field" type="number" inputmode="decimal" step="0.5" min="0" max="100" value={line.sconto_percentuale} onchange={(e) => setNum(p.id, 'sconto_percentuale', e.currentTarget.value)} />
+                  </label>
+                </div>
+              </details>
+            {/if}
+          </li>
+        {:else}
+          <li class="text-sm font-semibold text-subtle">Nessuna bottiglia trovata.</li>
+        {/each}
+      </ul>
+    </section>
+
+    <!-- 3. Chi vende -->
+    <section class="card p-4 sm:p-5">
+      <h2 class="mb-3 flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-full bg-navy text-sm text-white">3</span> Chi ha venduto</h2>
+      {#if isAdmin}
+        <div class="grid gap-2 sm:grid-cols-3" role="group" aria-label="Chi ha venduto">
+          <button type="button" class="option {venditore === 'diretto' ? 'option-active' : ''}" aria-pressed={venditore === 'diretto'} onclick={() => { venditore = 'diretto'; venditoreTouched = true; }}>
+            Nessun agente<small>Vendita nostra, niente provvigione</small>
+          </button>
+          <button type="button" class="option {venditore === 'agente' ? 'option-active' : ''}" aria-pressed={venditore === 'agente'} onclick={() => { venditore = 'agente'; venditoreTouched = true; }}>
+            Agente con accesso<small>Matura la provvigione</small>
+          </button>
+          <button type="button" class="option {venditore === 'esterno' ? 'option-active' : ''}" aria-pressed={venditore === 'esterno'} onclick={() => { venditore = 'esterno'; venditoreTouched = true; }}>
+            Esterno o importatore<small>Senza accesso, niente provvigione automatica</small>
+          </button>
         </div>
-      </Card>
-    </div>
-
-    <!-- Riepilogo -->
-    <div class="xl:sticky xl:top-[calc(var(--topbar-h)+1rem)]">
-      <Card variant="dark">
-        <h2 class="text-sm font-semibold text-white/70">Riepilogo</h2>
-        <dl class="mt-4 space-y-2 text-sm">
-          <div class="flex justify-between"><dt class="text-white/60">Imponibile</dt><dd>{formatEuro(totaleImponibile)}</dd></div>
-          <div class="flex justify-between"><dt class="text-white/60">IVA {ivaPercentuale}%</dt><dd>{formatEuro(iva)}</dd></div>
-          <div class="flex justify-between pt-3 border-t border-white/10 text-lg font-bold">
-            <dt>Totale</dt><dd>{formatEuro(totaleOrdine)}</dd>
-          </div>
-        </dl>
-
-        {#if shortLines.length > 0}
-          <p class="mt-4 rounded-xl bg-rose-500/20 text-rose-100 text-xs p-3 flex gap-2">
-            <TriangleAlert class="h-4 w-4 shrink-0" />
-            {shortLines.length} {shortLines.length === 1 ? 'prodotto supera' : 'prodotti superano'} la giacenza disponibile.
+        {#if venditore === 'agente'}
+          <select class="field mt-3" bind:value={agenteId} aria-label="Agente">
+            <option value="">Scegli l’agente…</option>
+            {#each agents as a}<option value={a.id}>{a.name}</option>{/each}
+          </select>
+          {#if selectedClient && agenteId && !selectedClient.agente}
+            <label class="mt-3 flex items-start gap-2 text-sm font-semibold">
+              <input type="checkbox" class="mt-0.5 h-5 w-5" bind:checked={assegnaCliente} />
+              Da ora «{selectedClient.ragione_sociale}» è un suo cliente (potrà vederlo e ordinare per lui).
+            </label>
+          {/if}
+        {:else if venditore === 'esterno'}
+          <select class="field mt-3" bind:value={esternoId} aria-label="Agente esterno o importatore">
+            <option value="">Scegli chi…</option>
+            {#each esterni as e}
+              <option value={e.id}>{e.nome} · {e.tipo === 'estero' ? `importatore ${e.paese ?? ''}` : `esterno ${e.citta ?? ''}`}</option>
+            {/each}
+          </select>
+          <p class="mt-2 text-[13px] font-semibold text-subtle">
+            Le bottiglie escono dal nostro magazzino. Se invece le vende dalla merce che ha già, registra la vendita nella
+            <a class="font-medium underline" href={esternoId ? `/agenti-esterni/${esternoId}` : '/agenti-esterni'}>sua scheda</a>.
           </p>
         {/if}
+      {:else}
+        <p class="rounded-[18px] bg-navy-soft p-3 text-sm font-medium">{displayName($currentUser)} <span class="font-semibold text-muted">· la provvigione è tua</span></p>
+      {/if}
+    </section>
 
-        {#if error}
-          <p class="mt-4 rounded-xl bg-rose-500/20 text-rose-100 text-sm p-3" role="alert">{error}</p>
-        {/if}
+    <!-- 4. Documento e note -->
+    <section class="card p-4 sm:p-5">
+      <h2 class="mb-3 flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-full bg-navy text-sm text-white">4</span> Fattura e note</h2>
+      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Fattura">
+        <button type="button" class="option {conFattura ? 'option-active' : ''}" aria-pressed={conFattura} onclick={() => (conFattura = true)}>
+          Con fattura<small>Proforma ora, PDF allegato dopo</small>
+        </button>
+        <button type="button" class="option {!conFattura ? 'option-active' : ''}" aria-pressed={!conFattura} onclick={() => (conFattura = false)}>
+          Senza fattura<small>Provvigione alla consegna</small>
+        </button>
+      </div>
+      <textarea class="field mt-3" rows="2" bind:value={note} placeholder="Note: consegna, accordi…" aria-label="Note"></textarea>
+      <label class="mt-3 flex items-center gap-2 text-sm font-semibold text-muted">
+        IVA %
+        <input class="field !w-24" type="number" inputmode="decimal" min="0" max="100" bind:value={ivaPercentuale} />
+      </label>
+    </section>
+  </div>
 
-        <div class="mt-5 grid gap-2">
-          {#if isAgente}
-            <Button variant="secondary" onclick={() => save(false)} disabled={saving}>
-              <Check class="h-4 w-4" />
-              {saving ? 'Invio…' : 'Invia ordine'}
-            </Button>
-          {:else}
-            <Button variant="secondary" onclick={() => save(true)} disabled={saving}>
-              <Check class="h-4 w-4" />
-              {saving ? 'Salvataggio…' : 'Conferma ordine'}
-            </Button>
-            <Button variant="ghost" onclick={() => save(false)} disabled={saving}>Salva come bozza</Button>
-          {/if}
-        </div>
-      </Card>
+  <!-- Barra fissa: totale e azione sempre a portata di pollice -->
+  <div class="fixed inset-x-3 bottom-[calc(var(--bottomnav-h)+max(0.6rem,env(safe-area-inset-bottom))+0.6rem)] z-30 mx-auto max-w-3xl lg:bottom-4 lg:left-[calc(var(--rail-w)+1.5rem)]">
+    {#if error}
+      <p class="mb-2 rounded-2xl border border-peach bg-accent-soft px-4 py-2.5 text-sm font-medium text-accent-strong shadow-lg" role="alert">{error}</p>
+    {:else if shortLines.length > 0}
+      <p class="mb-2 flex items-center gap-2 rounded-2xl border border-peach bg-accent-soft px-4 py-2 text-[13px] font-medium text-accent-strong">
+        <TriangleAlert class="h-4 w-4 shrink-0" /> Stai ordinando più bottiglie di quelle disponibili.
+      </p>
+    {/if}
+    <div class="liquid flex items-center gap-2 rounded-full p-2 pl-5">
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-xl font-medium leading-tight">{formatEuro(totaleOrdine)}</p>
+        <p class="truncate text-xs text-muted">{bottiglie} bott. · IVA incl.</p>
+      </div>
+      {#if isAgente}
+        <button type="button" class="inline-flex min-h-12 items-center gap-2 rounded-full bg-navy px-5 text-sm font-medium text-white disabled:opacity-60" onclick={() => save(false)} disabled={saving}>
+          <Check class="h-4 w-4" /> {saving ? 'Invio…' : 'Invia ordine'}
+        </button>
+      {:else}
+        <button type="button" class="min-h-12 rounded-full bg-white px-4 text-sm font-medium disabled:opacity-60" onclick={() => save(false)} disabled={saving}>Bozza</button>
+        <button type="button" class="inline-flex min-h-12 items-center gap-2 rounded-full bg-navy px-5 text-sm font-medium text-white disabled:opacity-60" onclick={() => save(true)} disabled={saving}>
+          <Check class="h-4 w-4" /> {saving ? 'Salvo…' : 'Conferma'}
+        </button>
+      {/if}
     </div>
   </div>
 {/if}

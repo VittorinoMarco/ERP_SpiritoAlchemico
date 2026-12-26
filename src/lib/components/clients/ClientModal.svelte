@@ -32,6 +32,32 @@
   let note = '';
   let errors: Record<string, string> = {};
   let saving = false;
+  let esistenti: Client[] = [];
+  let caricati = false;
+
+  // Prima di creare un doppione lo diciamo: stesso nome, telefono, email o partita IVA.
+  $: if (open && !client && !caricati) {
+    caricati = true;
+    pb.collection('clients')
+      .getFullList<Client>({ fields: 'id,ragione_sociale,citta,telefono,email,partita_iva' })
+      .then((r) => (esistenti = r))
+      .catch(() => (esistenti = []));
+  }
+  $: if (!open) caricati = false;
+
+  const chiave = (v?: string) => (v ?? '').toLowerCase().replace(/\b(srl|srls|snc|sas|spa|bar|ristorante)\b/g, '').replace(/[^a-z0-9]/g, '');
+  const cifre = (v?: string) => (v ?? '').replace(/\D/g, '').slice(-9);
+  $: simili = client
+    ? []
+    : esistenti
+        .filter(
+          (c) =>
+            (chiave(ragione_sociale).length > 3 && chiave(c.ragione_sociale) === chiave(ragione_sociale)) ||
+            (cifre(telefono).length > 6 && cifre(c.telefono) === cifre(telefono)) ||
+            (email.trim() && c.email?.toLowerCase() === email.trim().toLowerCase()) ||
+            (cifre(partita_iva).length > 6 && cifre(c.partita_iva) === cifre(partita_iva))
+        )
+        .slice(0, 3);
 
   $: if (open && client) {
     ragione_sociale = client.ragione_sociale ?? '';
@@ -59,7 +85,7 @@
 
   function validate(): boolean {
     errors = {};
-    if (!ragione_sociale.trim()) errors.ragione_sociale = 'Ragione sociale obbligatoria';
+    if (!ragione_sociale.trim()) errors.ragione_sociale = 'Scrivi il nome';
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Email non valida';
     return Object.keys(errors).length === 0;
   }
@@ -123,103 +149,74 @@
   }
 </script>
 
-<Modal open={open} title={client ? 'Modifica cliente' : 'Nuovo cliente'} size="xl" on:close={() => dispatch('close')}>
-  <form onsubmit={handleSubmit} class="space-y-5">
-    <div class="grid gap-5 sm:grid-cols-2">
-      <Input
-        id="ragione_sociale"
-        label="Ragione sociale"
-        bind:value={ragione_sociale}
-        placeholder="Es. Bar Roma S.r.l."
-        required
-        error={errors.ragione_sociale}
-      />
-      <div class="space-y-1.5">
-        <label for="tipo" class="block text-sm font-medium text-[#1A1A1A]">Tipo</label>
-        <select
-          id="tipo"
-          bind:value={tipo}
-          class="field w-full"
-        >
-          <option value="horeca">HORECA</option>
-          <option value="ecommerce">E-commerce</option>
-          <option value="distributore">Distributore</option>
-        </select>
+<Modal open={open} title={client ? 'Modifica cliente' : 'Nuovo cliente'} on:close={() => dispatch('close')}>
+  <form onsubmit={handleSubmit} class="space-y-4">
+    <Input id="ragione_sociale" label="Nome del locale o ragione sociale" bind:value={ragione_sociale} placeholder="Es. Bar Roma" required error={errors.ragione_sociale} />
+
+    <div>
+      <span class="mb-1.5 block text-sm font-medium">Tipo</span>
+      <div class="segmented" role="group" aria-label="Tipo di cliente">
+        {#each [['horeca', 'Locale'], ['ecommerce', 'Privato'], ['distributore', 'Distributore']] as [v, label]}
+          <button type="button" class="segment {tipo === v ? 'segment-active' : ''}" aria-pressed={tipo === v} onclick={() => (tipo = v as ClientTipo)}>{label}</button>
+        {/each}
       </div>
     </div>
 
+    <div class="grid gap-4 sm:grid-cols-2">
+      <Input id="citta" label="Città" bind:value={citta} placeholder="Scalea" />
+      <Input id="telefono" label="Telefono" bind:value={telefono} placeholder="333 1234567" />
+    </div>
+    <Input id="email" label="Email" type="email" bind:value={email} placeholder="info@barroma.it" error={errors.email} />
+
+    {#if simili.length}
+      <div class="rounded-[20px] bg-accent-soft p-3 text-sm" role="alert">
+        <p class="font-medium">Forse c’è già</p>
+        {#each simili as c (c.id)}
+          <a href="/clienti/{c.id}" class="mt-1 block text-accent-strong underline" onclick={() => dispatch('close')}>{c.ragione_sociale}{c.citta ? `, ${c.citta}` : ''}</a>
+        {/each}
+      </div>
+    {/if}
+
     {#if isAdmin}
-      <div class="space-y-1.5">
-        <label for="agente" class="block text-sm font-medium text-[#1A1A1A]">Agente</label>
-        <select
-          id="agente"
-          bind:value={agente}
-          class="field w-full"
-        >
-          <option value="">Nessun agente</option>
+      <div>
+        <label for="agente" class="mb-1.5 block text-sm font-medium">Chi lo segue</label>
+        <select id="agente" bind:value={agente} class="field">
+          <option value="">Nessun agente (diretto)</option>
           {#each agents as a}
             <option value={a.id}>{a.name || a.email || a.id}</option>
           {/each}
         </select>
+        <p class="mt-1.5 text-xs text-subtle">Solo agenti con accesso: sono loro a vedere il cliente e a maturare provvigioni.</p>
       </div>
     {/if}
 
-    <div class="grid gap-5 sm:grid-cols-2">
-      <Input id="partita_iva" label="Partita IVA" bind:value={partita_iva} placeholder="IT12345678901" />
-      <Input id="codice_sdi" label="Codice SDI" bind:value={codice_sdi} placeholder="XXXXXXX" />
-    </div>
-
-    <Input id="pec" label="PEC" type="email" bind:value={pec} placeholder="pec@azienda.it" />
-
-    <div class="grid gap-5 sm:grid-cols-2">
-      <Input id="codice_fiscale" label="Codice fiscale" bind:value={codice_fiscale} placeholder="12345678901" />
-      <Input id="referente" label="Referente" bind:value={referente} placeholder="Nome e cognome" />
-    </div>
-
-    <div class="space-y-1.5">
-      <label for="indirizzo" class="block text-sm font-medium text-[#1A1A1A]">Indirizzo</label>
-      <input
-        id="indirizzo"
-        type="text"
-        bind:value={indirizzo}
-        placeholder="Via, numero civico"
-        class="field w-full"
-      />
-    </div>
-
-    <div class="grid gap-5 sm:grid-cols-3">
-      <Input id="citta" label="Città" bind:value={citta} placeholder="Città" />
-      <Input id="provincia" label="Provincia" bind:value={provincia} placeholder="RM" />
-      <Input id="cap" label="CAP" bind:value={cap} placeholder="00100" />
-    </div>
-
-    <div class="grid gap-5 sm:grid-cols-2">
-      <Input id="telefono" label="Telefono" bind:value={telefono} placeholder="+39 06 1234567" />
-      <Input id="email" label="Email" type="email" bind:value={email} placeholder="contatto@azienda.it" error={errors.email} />
-    </div>
-
-    <div>
-      <label for="note" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Note</label>
-      <textarea
-        id="note"
-        bind:value={note}
-        rows="3"
-        class="field w-full"
-        placeholder="Note aggiuntive"
-      ></textarea>
-    </div>
+    <details class="rounded-[20px] bg-wash px-4 py-3" open={Boolean(client?.partita_iva || client?.indirizzo)}>
+      <summary class="text-sm font-medium">Dati per la fattura e note</summary>
+      <div class="mt-3 space-y-4">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <Input id="partita_iva" label="Partita IVA" bind:value={partita_iva} placeholder="IT12345678901" />
+          <Input id="codice_fiscale" label="Codice fiscale" bind:value={codice_fiscale} />
+          <Input id="codice_sdi" label="Codice SDI" bind:value={codice_sdi} placeholder="XXXXXXX" />
+          <Input id="pec" label="PEC" type="email" bind:value={pec} />
+          <Input id="referente" label="Referente" bind:value={referente} placeholder="Nome e cognome" />
+          <Input id="indirizzo" label="Indirizzo" bind:value={indirizzo} placeholder="Via e numero" />
+          <Input id="provincia" label="Provincia" bind:value={provincia} placeholder="CS" />
+          <Input id="cap" label="CAP" bind:value={cap} placeholder="87029" />
+        </div>
+        <div>
+          <label for="note" class="mb-1.5 block text-sm font-medium">Note</label>
+          <textarea id="note" bind:value={note} rows="3" class="field"></textarea>
+        </div>
+      </div>
+    </details>
 
     {#if errors.submit}
-      <p class="text-xs text-rose-600">{errors.submit}</p>
+      <p class="text-xs text-accent-strong" role="alert">{errors.submit}</p>
     {/if}
 
-    <div class="flex justify-end gap-3 pt-2">
-      <Button type="button" variant="ghost" onclick={() => dispatch('close')}>
-        Annulla
-      </Button>
-      <Button type="submit" variant="primary" disabled={saving}>
-        {saving ? 'Salvataggio...' : client ? 'Salva modifiche' : 'Crea cliente'}
-      </Button>
+    <div class="flex justify-end gap-2 pt-1">
+      <Button type="button" variant="ghost" onclick={() => dispatch('close')}>Annulla</Button>
+      <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Salvo…' : client ? 'Salva' : 'Crea cliente'}</Button>
     </div>
   </form>
 </Modal>

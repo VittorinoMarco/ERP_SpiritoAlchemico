@@ -1,67 +1,85 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------
-   Design tokens — stile "Soft UI" (sfondo neutro caldo, card molto
-   arrotondate, rail scura, accenti giallo brand / arancio / blu)
+   Due reference, un solo sistema.
+   Telefono: alone caldo, tile bianche, barra in vetro liquido.
+   Computer: azzurro-grigio, pillole bianche, corallo e blu notte.
+   Il colore sta sul fondo, le superfici sono bianche, i numeri sono leggeri.
 ------------------------------------------------------------------- */
 @theme {
-  --font-sans: 'Outfit', system-ui, sans-serif;
-  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: var(--font-ui);
+  --font-display: var(--font-ui);
 
-  --color-ink: #1a1a1a;
-  --color-muted: #3e4654;
-  --color-subtle: #4e5968;
-  --color-brand: #f5d547;
-  --color-brand-soft: #fff3cd;
-  --color-brand-wash: #fffde7;
-  --color-rail: #1f1f1f;
-  --color-rail-soft: #2b2b2b;
-  --color-accent-orange: #ff9f43;
-  --color-accent-blue: #3b6cff;
-  --color-accent-mint: #7be0b3;
-  --color-accent-lilac: #c7b8ff;
+  /* La gerarchia la fa la misura: niente grassetti pesanti. */
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+
+  --color-ink: #15151a;
+  --color-muted: #565761;
+  --color-subtle: #6c6d77;
+  --color-line: #e9e9ee;
+  --color-line-strong: #d3d4dc;
+  --color-wash: #f4f4f6;
+  --color-canvas: #f4f3f1;
+
+  --color-accent: #cf431d;
+  --color-accent-strong: #b0370f;
+  --color-coral: #f2542d;
+  --color-peach: #fbd3c6;
+  --color-accent-soft: #fdede7;
+  --color-amber: #f7a738;
+  --color-petrol: #0d6486;
+
+  --color-navy: #161619;
+  --color-navy-soft: #efeff3;
 }
 
 :root {
-  --topbar-h: 60px;
-  --bottomnav-h: 68px;
-  --sidebar-w: 84px;
-  --sidebar-w-open: 272px;
+  --font-ui: 'Poppins', system-ui, sans-serif;
+  --topbar-h: 68px;
+  --bottomnav-h: 70px;
+  --rail-w: 76px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --radius-card: 28px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  /* Spazio verticale occupato dalla "cornice" (top bar + bottom nav + padding) su mobile */
-  --chrome-y: calc(var(--topbar-h) + var(--bottomnav-h) + var(--safe-bottom) + 1.75rem);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --chrome-y: calc(var(--topbar-h) + var(--bottomnav-h) + var(--safe-bottom) + 2rem);
+  --card-shadow: 0 1px 1px rgba(30, 30, 50, 0.03), 0 10px 30px -18px rgba(30, 30, 50, 0.22);
+  --hairline: rgba(21, 21, 26, 0.09);
 }
 
 @media (min-width: 1024px) {
   :root {
-    --chrome-y: calc(var(--topbar-h) + 3rem);
+    --font-ui: 'Urbanist', system-ui, sans-serif;
+    --radius-card: 22px;
+    --chrome-y: calc(var(--topbar-h) + 2.5rem);
+    --color-navy: #25214c;
+    --color-navy-soft: #ecebf5;
+    --color-canvas: #eceff5;
   }
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
-  }
-
-  html,
-  body {
-    min-height: 100%;
+    background: var(--color-canvas);
   }
 
   body {
-    position: relative;
-    background-color: #f2f1ed;
+    min-height: 100dvh;
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     overflow-x: hidden;
+    overscroll-behavior-y: none;
   }
 
-  /* Sfondo fisso con aloni giallo/rosa (pseudo-elemento: niente jank su iOS) */
+  /* Il colore vive qui, fermo dietro a tutto (su iOS `background-attachment: fixed` non funziona). */
   body::before {
     content: '';
     position: fixed;
@@ -69,51 +87,73 @@
     z-index: -1;
     pointer-events: none;
     background:
-      radial-gradient(48% 36% at 100% 0%, rgba(245, 213, 71, 0.22), transparent 70%),
-      linear-gradient(180deg, #f7f6f2 0%, #eeede8 100%);
+      radial-gradient(70% 34% at 62% 0%, rgba(255, 201, 62, 0.72), transparent 72%),
+      radial-gradient(55% 40% at 105% 30%, rgba(255, 160, 70, 0.55), transparent 70%),
+      radial-gradient(60% 34% at -8% 62%, rgba(255, 190, 120, 0.28), transparent 70%),
+      radial-gradient(90% 30% at 50% 104%, rgba(160, 194, 212, 0.55), transparent 72%), #f4f3f1;
+  }
+  @media (min-width: 1024px) {
+    body::before {
+      background:
+        radial-gradient(52% 60% at 0% 0%, rgba(176, 192, 220, 0.55), transparent 70%),
+        radial-gradient(36% 46% at 100% 4%, rgba(255, 196, 176, 0.3), transparent 70%),
+        radial-gradient(60% 50% at 60% 110%, rgba(196, 208, 230, 0.5), transparent 70%), #eef1f6;
+    }
   }
 
   ::selection {
-    background: rgba(245, 213, 71, 0.55);
+    background: var(--color-peach);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-brand);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
 
   input[type='checkbox'],
   input[type='radio'] {
-    accent-color: #1a1a1a;
+    accent-color: var(--color-navy);
   }
 
   button:not(:disabled),
-  [role='button'] {
+  [role='button'],
+  summary {
     cursor: pointer;
   }
 
-  h1 {
-    font-family: var(--font-display);
-    font-optical-sizing: auto;
-    font-weight: 560;
-    font-size: clamp(1.75rem, 1.2vw + 1.2rem, 2rem);
-    line-height: 1.15;
-    letter-spacing: -0.03em;
-  }
-
+  h1,
   h2,
   h3 {
-    font-family: var(--font-sans);
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  h1 {
+    font-weight: 500;
+    font-size: clamp(1.45rem, 1.1vw + 1.1rem, 2rem);
+    line-height: 1.2;
     letter-spacing: -0.015em;
   }
 
   h2 {
-    font-size: 1.125rem;
-    font-weight: 600;
+    font-weight: 500;
+    font-size: 1.0625rem;
+    letter-spacing: -0.005em;
+  }
+
+  img {
+    outline: 1px solid rgba(0, 0, 0, 0.06);
+    outline-offset: -1px;
+  }
+
+  .lucide {
+    stroke-width: 1.6px;
   }
 }
 
-/* Non in @layer: vince sulle utility. Evita lo zoom automatico di iOS sul focus dei campi. */
+/* Fuori dai layer: evita lo zoom di iOS sul focus dei campi. */
 @media (max-width: 767px) {
   input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   select,
@@ -122,119 +162,209 @@
   }
 }
 
-@layer utilities {
-  .scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-  .scrollbar-hide::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* Altezza "a tutto schermo" sotto la cornice dell'app (top bar / bottom nav) */
-  .fill-viewport {
-    height: calc(100dvh - var(--chrome-y));
-    min-height: 26rem;
-  }
-
-  /* Spazio in fondo per non finire sotto la bottom nav su mobile */
-  .pb-nav {
-    padding-bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + 1.5rem);
-  }
-  @media (min-width: 1024px) {
-    .pb-nav {
-      padding-bottom: 2rem;
-    }
-  }
-}
-
 @layer components {
-  /* ---------- Superfici in vetro ---------- */
+  /* ---------- Superfici ---------- */
+  .card,
   .surface,
   .glass-panel {
-    border-radius: 28px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.78));
-    border: 1px solid rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.82);
+    border-radius: var(--radius-card);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      0 1px 2px rgba(16, 16, 16, 0.04),
-      0 22px 48px -24px rgba(16, 16, 16, 0.32);
-    backdrop-filter: blur(22px) saturate(1.4);
-    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+      inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+      var(--card-shadow);
   }
 
-  /* ---------- Campi ---------- */
+  /* Vetro liquido: solo per ciò che galleggia sopra il contenuto. */
+  .liquid {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.36));
+    -webkit-backdrop-filter: blur(22px) saturate(190%);
+    backdrop-filter: blur(22px) saturate(190%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.45),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+      0 0 0 1px rgba(21, 21, 26, 0.05),
+      0 18px 40px -18px rgba(30, 30, 50, 0.38);
+  }
+
+  /* ---------- Comandi ---------- */
+  .icon-circle {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    background: rgba(246, 246, 248, 0.85);
+    box-shadow:
+      inset 0 0 0 1px var(--hairline),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    color: var(--color-ink);
+  }
+  .round-btn {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    border-radius: 9999px;
+    color: var(--color-ink);
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    box-shadow:
+      inset 0 0 0 1px var(--hairline),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+  .arrow-btn {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 9999px;
+    background: var(--color-navy);
+    color: #fff;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0 1.25rem;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 1px var(--hairline),
+      0 8px 18px -14px rgba(30, 30, 50, 0.4);
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .pill-dark {
+    background: var(--color-navy);
+    color: #fff;
+    box-shadow: 0 10px 20px -12px rgba(30, 28, 60, 0.7);
+  }
+
+  button,
+  a.press,
+  .press,
+  .pill,
+  .round-btn,
+  .arrow-btn {
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+  button:not(:disabled):active,
+  .press:active,
+  a.pill:active,
+  a.round-btn:active,
+  a.arrow-btn:active {
+    transform: scale(0.97);
+  }
+
+  /* Il blocco a gradiente: uno per schermo. */
+  .hero-mesh {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #fff;
+    border-radius: 34px;
+    background:
+      radial-gradient(62% 80% at 8% 82%, #c56a17 0%, rgba(197, 106, 23, 0.85) 30%, transparent 72%),
+      radial-gradient(60% 70% at 4% 4%, #2aa0d2 0%, transparent 70%),
+      radial-gradient(70% 90% at 88% 8%, #6fb4d6 0%, transparent 66%),
+      linear-gradient(150deg, #1b8fbd 0%, #0d6486 58%, #07475f 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 26px 50px -30px rgba(9, 72, 96, 0.75);
+  }
+  .glass-dot {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 52px;
+    height: 52px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.14);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.34),
+      inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  }
+
+  /* ---------- Campi e filtri ---------- */
   .field {
     width: 100%;
-    min-height: 44px;
+    min-height: 48px;
     border-radius: 16px;
-    border: 1px solid rgba(0, 0, 0, 0.07);
+    border: 1px solid var(--hairline);
     background: rgba(255, 255, 255, 0.92);
     padding: 0.6rem 1rem;
-    font-size: 0.875rem;
+    font-size: 0.9375rem;
     color: var(--color-ink);
     transition:
       box-shadow 0.15s ease,
       border-color 0.15s ease;
+  }
+  .relative > svg.absolute.left-3 + .field,
+  .relative > .lucide.absolute + input.field {
+    padding-left: 2.75rem;
   }
   .field::placeholder {
     color: var(--color-subtle);
   }
   .field:focus-visible {
     outline: none;
-    border-color: rgba(245, 213, 71, 0.9);
-    box-shadow: 0 0 0 3px rgba(245, 213, 71, 0.35);
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 3px rgba(21, 21, 26, 0.1);
   }
   .field:disabled {
-    opacity: 0.6;
+    opacity: 0.55;
     cursor: not-allowed;
   }
 
-  /* ---------- Chip filtro ---------- */
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
     flex-shrink: 0;
-    min-height: 40px;
-    padding: 0.4rem 1rem;
+    min-height: 42px;
+    padding: 0.4rem 1.1rem;
     border-radius: 9999px;
-    border: 1px solid rgba(0, 0, 0, 0.06);
-    background: rgba(255, 255, 255, 0.75);
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: inset 0 0 0 1px var(--hairline);
     color: var(--color-muted);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     font-weight: 500;
     white-space: nowrap;
-    transition: all 0.15s ease;
   }
-  .chip:hover {
-    background: #fff;
-    color: var(--color-ink);
-  }
-  .chip-active,
-  .chip-active:hover {
-    background: var(--color-ink);
-    border-color: var(--color-ink);
+  .chip-active {
+    background: var(--color-navy);
+    box-shadow: none;
     color: #fff;
   }
   .chip-count {
     border-radius: 9999px;
-    padding: 0.05rem 0.5rem;
-    font-size: 0.7rem;
-    font-weight: 600;
-    background: rgba(0, 0, 0, 0.08);
-  }
-  .chip-active .chip-count {
-    background: var(--color-brand);
+    padding: 0.05rem 0.45rem;
+    font-size: 0.6875rem;
+    background: var(--color-wash);
     color: var(--color-ink);
   }
-
-  /* Riga scorrevole orizzontale su mobile, a capo su desktop */
+  .chip-active .chip-count {
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+  }
   .chip-row {
     display: flex;
     gap: 0.5rem;
     overflow-x: auto;
-    padding-bottom: 2px;
+    padding-block: 2px;
     margin-inline: -1rem;
     padding-inline: 1rem;
     scrollbar-width: none;
@@ -251,91 +381,139 @@
     }
   }
 
-  /* ---------- Tabelle: tutte le colonne restano leggibili, si scorrono ---------- */
+  /* Scelta a segmenti: la voce attiva è una pastiglia bianca che si solleva. */
+  .segmented {
+    display: flex;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.42);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.7),
+      0 0 0 1px rgba(21, 21, 26, 0.05);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .segmented::-webkit-scrollbar {
+    display: none;
+  }
+  .segment {
+    flex: 1 0 auto;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0 0.9rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+  .segment-active {
+    background: #fff;
+    color: var(--color-ink);
+    box-shadow:
+      0 6px 14px -8px rgba(30, 30, 50, 0.4),
+      inset 0 0 0 1px var(--hairline);
+  }
+
+  .option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 66px;
+    width: 100%;
+    text-align: left;
+    padding: 0.8rem 1rem;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: inset 0 0 0 1px var(--hairline);
+    font-weight: 500;
+    font-size: 0.875rem;
+  }
+  .option small {
+    font-weight: 400;
+    font-size: 0.75rem;
+    color: var(--color-subtle);
+    line-height: 1.35;
+  }
+  .option-active {
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 1.5px var(--color-ink),
+      0 10px 22px -16px rgba(30, 30, 50, 0.45);
+  }
+
+  /* ---------- Tabelle: larghe scorrono, sul telefono diventano schede ---------- */
   .table-scroll,
   main .overflow-x-auto {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
-    scrollbar-color: rgba(26, 26, 26, 0.28) transparent;
-  }
-  .table-scroll > table,
-  main .overflow-x-auto > table {
-    width: max-content;
-    min-width: 100%;
   }
   main table {
+    width: 100%;
     border-collapse: separate;
     border-spacing: 0;
   }
-  main table thead th {
-    background: rgba(245, 244, 240, 0.92);
-    white-space: nowrap;
-  }
   main table th,
   main table td {
-    white-space: nowrap;
     vertical-align: middle;
+    padding-top: 0.85rem;
+    padding-bottom: 0.85rem;
   }
-  .table-scroll th.pin,
-  .table-scroll td.pin {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: rgba(255, 255, 255, 0.96);
-    box-shadow: 8px 0 12px -10px rgba(16, 16, 16, 0.35);
+  main table thead th {
+    background: transparent;
+    color: var(--color-subtle);
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: none !important;
+    letter-spacing: 0;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--hairline);
   }
-  .table-scroll thead th.pin {
-    z-index: 2;
-    background: #f6f5f1;
-  }
-  .table-scroll tbody tr:hover td.pin {
-    background: #fffde7;
-  }
-  main table tbody tr {
-    transition: background-color 0.12s ease;
+  main table td {
+    font-size: 0.875rem;
   }
   main table tbody tr + tr td {
-    border-top: 1px solid rgba(0, 0, 0, 0.04);
+    border-top: 1px solid var(--hairline);
   }
-
-  /* ---------- Griglie pagina ---------- */
-  .page-grid {
-    display: grid;
-    gap: 1.5rem;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  @media (min-width: 768px) {
-    .page-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (hover: hover) and (pointer: fine) {
+    main table tbody tr:hover td {
+      background: rgba(255, 255, 255, 0.75);
     }
   }
-  @media (min-width: 1024px) {
+
+  .page-grid {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 640px) {
     .page-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.5rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (min-width: 1280px) {
     .page-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
     }
   }
 
   .analytics-bento {
     display: grid;
-    gap: 1.5rem;
+    gap: 0.75rem;
     grid-template-columns: minmax(0, 1fr);
   }
   @media (min-width: 768px) {
     .analytics-bento {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (min-width: 1024px) {
-    .analytics-bento {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.5rem;
+      gap: 1rem;
     }
   }
   @media (min-width: 1280px) {
@@ -344,12 +522,102 @@
     }
   }
 
-  /* Animazioni leggere */
-  .fade-in {
-    animation: fade-in 160ms var(--ease-out) both;
-  }
   .sheet-up {
-    animation: sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: sheet-up 320ms var(--ease-drawer) both;
+  }
+  .scrim {
+    animation: fade-in 200ms ease-out both;
+    background: rgba(24, 22, 36, 0.28);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+}
+
+@layer utilities {
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+  .fill-viewport {
+    height: calc(100dvh - var(--chrome-y));
+    min-height: 26rem;
+  }
+  .pb-nav {
+    padding-bottom: calc(var(--bottomnav-h) + var(--safe-bottom) + 2.25rem);
+  }
+  @media (min-width: 1024px) {
+    .pb-nav {
+      padding-bottom: 1.75rem;
+    }
+  }
+}
+
+/* Sul telefono ogni riga diventa una scheda: nessuno scorrimento laterale. */
+@media (max-width: 767px) {
+  main table.rtable,
+  main table.rtable tbody,
+  main table.rtable tfoot {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  main table.rtable thead {
+    display: none;
+  }
+  main table.rtable tbody tr,
+  main table.rtable tfoot tr {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    margin: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-radius: 22px;
+    background: #fff;
+    box-shadow:
+      inset 0 0 0 1px var(--hairline),
+      0 8px 20px -18px rgba(30, 30, 50, 0.5);
+  }
+  main table.rtable tbody td,
+  main table.rtable tfoot td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: auto !important;
+    min-width: 0;
+    max-width: none !important;
+    padding: 0.28rem 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: right;
+    white-space: normal;
+  }
+  main table.rtable td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--color-subtle);
+  }
+  main table.rtable td[data-title] {
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  main table.rtable td[data-title]::before {
+    content: none;
+  }
+  main table.rtable td:empty {
+    display: none;
+  }
+  main table.rtable td[colspan] {
+    justify-content: center;
+    text-align: center;
   }
 }
 
@@ -361,7 +629,6 @@
     transform: translateX(400%);
   }
 }
-
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -370,64 +637,27 @@
     opacity: 1;
   }
 }
-
 @keyframes sheet-up {
   from {
-    opacity: 0;
-    transform: translateY(24px);
+    transform: translateY(100%);
   }
   to {
-    opacity: 1;
     transform: none;
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .fade-in,
   .sheet-up {
-    animation: none;
+    animation: fade-in 200ms ease-out both;
+  }
+  button:active {
+    transform: none !important;
   }
 }
-
-/* Fuori dai layer: vince su `w-full` e fa scorrere la tabella invece di tagliare le colonne. */
-.table-scroll > table {
-  width: max-content;
-  min-width: 100%;
-}
-
-/* Contrasto e pavimento tipografico: le utility grigie e da 10–11px non reggono sul crema. */
-.text-\[\#9CA3AF\] {
-  color: #4e5968;
-}
-.text-\[\#6B7280\] {
-  color: #3e4654;
-}
-.text-\[10px\],
-.text-\[11px\] {
-  font-size: 0.75rem;
-  line-height: 1.35;
-}
-
-h1 {
-  font-size: clamp(1.75rem, 1.2vw + 1.2rem, 2rem);
-  line-height: 1.15;
-}
-
-main table th,
-main table td {
-  padding-top: 0.8rem;
-  padding-bottom: 0.8rem;
-  font-variant-numeric: tabular-nums;
-}
-main table thead th {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: #3e4654;
-}
-main table td {
-  font-size: 0.875rem;
+@media (prefers-reduced-transparency: reduce) {
+  .liquid,
+  .round-btn {
+    background: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }

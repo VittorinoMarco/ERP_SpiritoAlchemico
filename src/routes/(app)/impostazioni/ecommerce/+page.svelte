@@ -93,10 +93,10 @@
   <title>E-commerce | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in max-w-4xl">
+<div class="space-y-5 max-w-4xl">
   <button
     type="button"
-    class="inline-flex items-center gap-1 text-sm text-[#6B7280] hover:text-[#1A1A1A] transition-colors min-h-[44px]"
+    class="inline-flex items-center gap-1 text-sm text-muted hover:text-ink transition-colors min-h-[44px]"
     onclick={() => goto('/impostazioni')}
   >
     <ChevronLeft class="h-4 w-4" />
@@ -106,17 +106,17 @@
 
   {#if isAdmin}
     <Card>
-      <h2 class="text-sm font-medium text-[#1A1A1A] mb-4 flex items-center gap-2">
+      <h2 class="text-sm font-medium text-ink mb-4 flex items-center gap-2">
         <Activity class="h-4 w-4" />
         Configurazione Webhook
       </h2>
-      <p class="text-sm text-[#6B7280] mb-4">
+      <p class="text-sm text-muted mb-4">
         Configura l'URL e il secret per ricevere ordini dal tuo e-commerce (Shopify, WooCommerce o custom).
         Il server webhook deve essere avviato separatamente: <code class="bg-black/5 px-1 rounded text-xs">node server/webhook.js</code>
       </p>
       <div class="space-y-4">
         <div>
-          <label for="wh-url" class="block text-xs font-medium text-[#6B7280] mb-1">URL Webhook (endpoint ERP)</label>
+          <label for="wh-url" class="block text-xs font-medium text-muted mb-1">URL Webhook (endpoint ERP)</label>
           <input
             id="wh-url"
             type="url"
@@ -124,12 +124,12 @@
             placeholder="https://tuodominio.com/webhook/ecommerce"
             class="field w-full"
           />
-          <p class="text-xs text-[#6B7280] mt-1">
+          <p class="text-xs text-muted mt-1">
             URL da configurare nel tuo e-commerce per inviare gli ordini. Esempio Nginx: <code class="bg-black/5 px-1 rounded">location /webhook/ &#123; proxy_pass http://127.0.0.1:3001; &#125;</code>
           </p>
         </div>
         <div>
-          <label for="wh-key" class="block text-xs font-medium text-[#6B7280] mb-1">API Key / Secret (X-Webhook-Secret)</label>
+          <label for="wh-key" class="block text-xs font-medium text-muted mb-1">API Key / Secret (X-Webhook-Secret)</label>
           <input
             id="wh-key"
             type="password"
@@ -137,14 +137,14 @@
             placeholder="Secret per autenticazione"
             class="field w-full"
           />
-          <p class="text-xs text-[#6B7280] mt-1">
+          <p class="text-xs text-muted mt-1">
             Deve corrispondere alla variabile <code class="bg-black/5 px-1 rounded">ECCOMMERCE_WEBHOOK_SECRET</code> sul server.
           </p>
         </div>
         <Button
           variant="primary"
           size="sm"
-          className="rounded-2xl !bg-[#1A1A1A]"
+          className="rounded-2xl !bg-navy"
           onclick={saveConfig}
           disabled={saving}
         >
@@ -154,23 +154,23 @@
       </div>
 
       <div class="mt-6 pt-6 border-t border-black/5">
-        <h3 class="text-sm font-medium text-[#1A1A1A] mb-2">Formato payload atteso</h3>
+        <h3 class="text-sm font-medium text-ink mb-2">Formato payload atteso</h3>
         <pre class="text-xs bg-black/5 rounded-xl p-4 overflow-x-auto"><code>{PAYLOAD_EXAMPLE}</code></pre>
-        <p class="text-xs text-[#6B7280] mt-2">
+        <p class="text-xs text-muted mt-2">
           Supporta anche <code>line_items</code>, <code>products</code> e campi alternativi per Shopify/WooCommerce.
         </p>
       </div>
     </Card>
 
     <Card>
-      <h2 class="text-sm font-medium text-[#1A1A1A] mb-4 flex items-center gap-2">
+      <h2 class="text-sm font-medium text-ink mb-4 flex items-center gap-2">
         <Activity class="h-4 w-4" />
         Ultimi webhook ricevuti
       </h2>
       {#if loadingLogs}
-        <p class="text-sm text-[#6B7280]">Caricamento...</p>
+        <p class="text-sm text-muted">Caricamento...</p>
       {:else if logs.length === 0}
-        <p class="text-sm text-[#6B7280]">Nessun webhook ricevuto ancora.</p>
+        <p class="text-sm text-muted">Nessun webhook ricevuto ancora.</p>
       {:else}
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
@@ -186,7 +186,7 @@
               {#each logs as log}
                 {@const details = parseDetails(log.dettagli)}
                 <tr class="border-b border-black/5">
-                  <td class="py-3 pr-4 text-[#6B7280]">{formatDate(log.created)}</td>
+                  <td class="py-3 pr-4 text-muted">{formatDate(log.created)}</td>
                   <td class="py-3 pr-4">
                     {#if details.status === 'success'}
                       <span class="inline-flex items-center gap-1 text-green-600">
@@ -205,7 +205,7 @@
                     {#if details.error}
                       <span class="text-red-600">{details.error}</span>
                     {:else if details.payload_summary}
-                      <span class="text-[#6B7280]">
+                      <span class="text-muted">
                         {details.payload_summary.items_count ?? 0} righe{#if details.payload_summary.totale != null}, totale €{details.payload_summary.totale}{/if}
                       </span>
                     {:else}
@@ -229,7 +229,7 @@
     </Card>
   {:else}
     <Card>
-      <p class="text-sm text-[#6B7280]">Solo gli amministratori possono accedere a questa sezione.</p>
+      <p class="text-sm text-muted">Solo gli amministratori possono accedere a questa sezione.</p>
     </Card>
   {/if}
 </div>

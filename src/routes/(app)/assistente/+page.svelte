@@ -198,18 +198,9 @@
   class="flex flex-col gap-3 sm:gap-4 fill-viewport overflow-hidden"
 >
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-shrink-0">
-    <div class="flex items-center gap-3">
-      <div
-        class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F5D547] to-[#FFF8E7] text-[#1A1A1A]"
-      >
-        <Sparkles class="h-5 w-5" />
-      </div>
-      <div>
-        <h1 class="text-2xl font-bold text-[#1A1A1A] tracking-tight">Assistente AI</h1>
-        <p class="text-sm text-[#6B7280]">
-          Chat dedicata · lo storico è salvato su PocketBase (sessioni per utente)
-        </p>
-      </div>
+    <div class="hidden lg:block">
+      <h1>Assistente</h1>
+      <p class="text-sm text-subtle">Chiedi numeri, ordini e scorte in parole tue.</p>
     </div>
     <div class="flex items-center gap-2">
       <Button variant="ghost" size="sm" className="!px-3" onclick={() => (sidebarOpen = !sidebarOpen)}>
@@ -251,9 +242,9 @@
 
   {#if !apiKey}
     <Card className="flex-shrink-0">
-      <p class="text-sm text-[#6B7280]">
+      <p class="text-sm text-muted">
         Configura la chiave API OpenAI in
-        <a href="/impostazioni" class="text-[#F5D547] font-medium underline">Impostazioni</a>
+        <a href="/impostazioni" class="text-accent-strong font-medium underline">Impostazioni</a>
         per usare l’assistente.
       </p>
     </Card>
@@ -261,7 +252,7 @@
 
   {#if sessionsLoading}
     <Card className="flex-1 min-h-0 flex flex-col justify-center overflow-hidden">
-      <p class="text-sm text-[#6B7280] py-8 text-center">Caricamento sessioni…</p>
+      <p class="text-sm text-muted py-8 text-center">Caricamento sessioni…</p>
     </Card>
   {:else}
     <div class="flex flex-1 min-h-0 gap-3 sm:gap-4 overflow-hidden">
@@ -269,7 +260,7 @@
         <aside
           class="w-full sm:w-64 flex-shrink-0 flex flex-col rounded-3xl border border-black/5 bg-white/80 shadow-sm overflow-hidden min-h-0 max-h-full sm:max-h-full self-stretch"
         >
-          <div class="px-4 py-3 border-b border-black/5 flex items-center gap-2 text-xs font-semibold text-[#6B7280]">
+          <div class="px-4 py-3 border-b border-black/5 flex items-center gap-2 text-xs font-semibold text-muted">
             <MessageSquare class="h-4 w-4" />
             Conversazioni
           </div>
@@ -279,15 +270,15 @@
                 <button
                   type="button"
                   class="w-full text-left rounded-2xl px-3 py-2.5 text-sm transition-colors"
-                  class:bg-[#FFF3CD]={activeId === s.id}
+                  class:bg-accent-soft={activeId === s.id}
                   class:font-medium={activeId === s.id}
-                  class:text-[#1A1A1A]={activeId === s.id}
-                  class:text-[#6B7280]={activeId !== s.id}
+                  class:text-ink={activeId === s.id}
+                  class:text-muted={activeId !== s.id}
                   class:hover:bg-neutral-100={activeId !== s.id}
                   onclick={() => selectSession(s.id)}
                 >
                   <span class="line-clamp-2">{s.title}</span>
-                  <span class="block text-[10px] text-[#9CA3AF] mt-0.5">
+                  <span class="block text-[10px] text-subtle mt-0.5">
                     {new Date(s.updatedAt).toLocaleString('it-IT', {
                       day: '2-digit',
                       month: 'short',
@@ -298,7 +289,7 @@
                 </button>
                 <button
                   type="button"
-                  class="absolute top-2 right-2 p-1 rounded-lg text-[#9CA3AF] opacity-0 group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 transition-all"
+                  class="absolute top-2 right-2 p-1 rounded-lg text-subtle opacity-0 group-hover:opacity-100 hover:bg-rose-50 hover:text-accent-strong transition-all"
                   aria-label="Elimina chat"
                   onclick={(e) => removeSession(s.id, e)}
                 >
@@ -314,18 +305,18 @@
         <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4">
           {#if collectionMissing}
             <div class="h-full flex flex-col items-center justify-center text-center py-12 px-4">
-              <Sparkles class="h-10 w-10 text-[#E5E7EB] mb-3" />
-              <p class="text-[#1A1A1A] font-medium">Assistente non disponibile</p>
-              <p class="text-sm text-[#6B7280] mt-2 max-w-md">
+              <Sparkles class="h-10 w-10 text-line-strong mb-3" />
+              <p class="text-ink font-medium">Assistente non disponibile</p>
+              <p class="text-sm text-muted mt-2 max-w-md">
                 Crea la collection <code class="bg-black/5 px-1 rounded text-xs">{AI_CHAT_COLLECTION}</code> in
                 PocketBase per abilitare le chat salvate nel database.
               </p>
             </div>
           {:else if messages.length === 0}
             <div class="h-full flex flex-col items-center justify-center text-center py-12 px-4">
-              <Sparkles class="h-10 w-10 text-[#E5E7EB] mb-3" />
-              <p class="text-[#1A1A1A] font-medium">Come posso aiutarti?</p>
-              <p class="text-sm text-[#6B7280] mt-2 max-w-md">
+              <Sparkles class="h-10 w-10 text-line-strong mb-3" />
+              <p class="text-ink font-medium">Come posso aiutarti?</p>
+              <p class="text-sm text-muted mt-2 max-w-md">
                 A ogni messaggio l’assistente legge un <strong>riepilogo aggiornato</strong> da PocketBase (ordini, magazzino,
                 fatture…) e risponde in <strong>streaming</strong> mentre scrive.
               </p>
@@ -335,10 +326,10 @@
               <div class="flex {m.role === 'user' ? 'justify-end' : 'justify-start'}">
                 <div
                   class="max-w-[85%] rounded-2xl px-4 py-2.5 text-sm break-words"
-                  class:bg-[#1A1A1A]={m.role === 'user'}
+                  class:bg-navy={m.role === 'user'}
                   class:text-white={m.role === 'user'}
-                  class:bg-[#F3F4F6]={m.role === 'assistant'}
-                  class:text-[#1A1A1A]={m.role === 'assistant'}
+                  class:bg-wash={m.role === 'assistant'}
+                  class:text-ink={m.role === 'assistant'}
                   class:whitespace-pre-wrap={m.role === 'user'}
                 >
                   {#if m.role === 'assistant'}
@@ -353,19 +344,19 @@
           {#if loading}
             <div class="flex justify-start">
               <div
-                class="max-w-[85%] rounded-2xl bg-[#F3F4F6] px-4 py-2.5 text-sm text-[#1A1A1A] break-words"
+                class="max-w-[85%] rounded-2xl bg-wash px-4 py-2.5 text-sm text-ink break-words"
               >
                 {#if streamPreview}
                   <div class="flex items-end gap-1 min-w-0">
                     <div class="min-w-0 flex-1">
                       <ChatMarkdown content={streamPreview} />
                     </div>
-                    <span class="text-[#F5D547] font-bold flex-shrink-0 leading-none pb-0.5" aria-hidden="true"
+                    <span class="text-accent-strong font-medium flex-shrink-0 leading-none pb-0.5" aria-hidden="true"
                       >▌</span
                     >
                   </div>
                 {:else}
-                  <span class="text-[#6B7280] animate-pulse">Lettura dati aggiornati dall’ERP…</span>
+                  <span class="text-muted animate-pulse">Lettura dati aggiornati dall’ERP…</span>
                 {/if}
               </div>
             </div>
@@ -373,7 +364,7 @@
         </div>
 
         {#if error}
-          <p class="px-4 sm:px-6 text-xs text-rose-600">{error}</p>
+          <p class="px-4 sm:px-6 text-xs text-accent-strong">{error}</p>
         {/if}
 
         <div class="border-t border-black/5 p-3 sm:p-4 bg-white/90">

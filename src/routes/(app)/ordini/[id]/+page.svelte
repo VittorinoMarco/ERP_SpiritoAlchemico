@@ -523,28 +523,28 @@
   <title>Ordine {order?.numero_ordine ?? ''} | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="flex items-center gap-3 mb-5 lg:mb-7">
+<div class="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 lg:mb-7">
   <button
     type="button"
-    class="h-11 w-11 grid place-items-center rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
+    class="h-11 w-11 hidden place-items-center lg:grid rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
     onclick={() => goto('/ordini')}
     aria-label="Torna agli ordini"
   >
     <ArrowLeft class="h-5 w-5" />
   </button>
   <div class="min-w-0">
-    <p class="text-xs text-[#6B7280]">Ordine</p>
-    <h1 class="text-xl sm:text-3xl font-bold tracking-tight truncate">{order?.numero_ordine ?? '…'}</h1>
+    <p class="text-xs text-muted">Ordine</p>
+    <h1 class="text-xl sm:text-3xl font-normal tracking-tight truncate">{order?.numero_ordine ?? '…'}</h1>
   </div>
   {#if order}
-    <div class="ml-auto flex flex-wrap gap-2 justify-end">
+    <div class="flex w-full flex-wrap gap-2 lg:ml-auto lg:w-auto lg:justify-end">
       <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {STATO_BADGE_COLORS[order.stato] ?? 'bg-gray-100'}">
         {STATO_LABELS[order.stato] ?? order.stato}
       </span>
       <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {PAGAMENTO_BADGE_COLORS[pagamentoOf(order.stato_pagamento)]}">
         {PAGAMENTO_LABELS[pagamentoOf(order.stato_pagamento)]}
       </span>
-      <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {senzaFattura ? 'bg-[#1A1A1A] text-white' : 'bg-[#FFF3CD] text-[#1A1A1A]'}">
+      <span class="inline-flex rounded-full px-3 py-1 text-xs font-semibold {senzaFattura ? 'bg-navy text-white' : 'bg-accent-soft text-ink'}">
         {senzaFattura ? 'Senza fattura' : 'Con fattura'}
       </span>
       <span
@@ -565,7 +565,7 @@
     </EmptyState>
   </Card>
 {:else}
-  <div class="space-y-5 fade-in">
+  <div class="space-y-5">
     <!-- Avanzamento -->
     <Card>
       {#if order.stato === 'annullato'}
@@ -578,35 +578,35 @@
             {@const active = currentIdx === i}
             <li class="relative flex flex-col items-center gap-1 text-center min-w-0">
               {#if i < STATO_STEPS.length - 1}
-                <span class="absolute left-1/2 top-[18px] sm:top-5 h-0.5 w-full {done ? 'bg-[#F5D547]' : 'bg-[#EDEDED]'}"></span>
+                <span class="absolute left-1/2 top-[18px] sm:top-5 h-0.5 w-full {done ? 'bg-accent' : 'bg-line'}"></span>
               {/if}
               <span
                 class="relative z-10 h-9 w-9 sm:h-10 sm:w-10 rounded-full grid place-items-center text-sm font-semibold transition-colors {done
-                  ? 'bg-[#F5D547] text-[#1A1A1A]'
+                  ? 'bg-accent text-white'
                   : active
-                    ? 'bg-[#1A1A1A] text-white'
-                    : 'bg-[#EDEDED] text-[#9CA3AF]'}"
+                    ? 'bg-navy text-white'
+                    : 'bg-line text-subtle'}"
               >
                 {#if done}<Check class="h-4 w-4" />{:else}{i + 1}{/if}
               </span>
-              <span class="text-[11px] sm:text-xs {active ? 'font-semibold' : 'text-[#6B7280]'}">
+              <span class="text-[11px] sm:text-xs {active ? 'font-semibold' : 'text-muted'}">
                 {STATO_LABELS[stato]}
               </span>
-              <span class="text-[10px] leading-tight text-[#9CA3AF]">{STATO_HINTS[stato]}</span>
+              <span class="text-[10px] leading-tight text-subtle">{STATO_HINTS[stato]}</span>
             </li>
           {/each}
         </ol>
       {/if}
       <div class="mt-6 border-t border-black/5 pt-5">
         <p class="text-sm font-semibold">Pagamento</p>
-        <p class="mt-1 mb-3 text-sm text-[#3e4654]">Non cambia la spedizione e non muove il magazzino.</p>
+        <p class="mt-1 mb-3 text-sm text-muted">Non cambia la spedizione e non muove il magazzino.</p>
         {#if isAdmin}
           <div class="grid grid-cols-3 gap-2" role="group" aria-label="Stato pagamento">
             {#each PAGAMENTO_STATI as value}
               <button
                 type="button"
                 class="min-h-11 rounded-2xl text-sm font-medium transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] {pagamentoOf(order.stato_pagamento) === value
-                  ? 'bg-[#1A1A1A] text-white'
+                  ? 'bg-navy text-white'
                   : 'border border-black/10 bg-white'}"
                 aria-pressed={pagamentoOf(order.stato_pagamento) === value}
                 disabled={busy}
@@ -629,24 +629,24 @@
         <Card>
           <h2 class="text-sm font-semibold mb-4">Dati ordine</h2>
           <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <div><dt class="text-xs text-[#6B7280]">Data</dt><dd class="text-sm font-medium mt-0.5">{formatData(order.data_ordine)}</dd></div>
+            <div><dt class="text-xs text-muted">Data</dt><dd class="text-sm font-medium mt-0.5">{formatData(order.data_ordine)}</dd></div>
             <div>
-              <dt class="text-xs text-[#6B7280]">Cliente</dt>
+              <dt class="text-xs text-muted">Cliente</dt>
               <dd class="text-sm font-medium mt-0.5">
                 {#if order.cliente}
                   <a href="/clienti/{order.cliente}" class="hover:underline">{order.expand?.cliente?.ragione_sociale ?? '—'}</a>
                 {:else}—{/if}
               </dd>
             </div>
-            <div><dt class="text-xs text-[#6B7280]">Agente</dt><dd class="text-sm font-medium mt-0.5">{agentName(order.expand?.agente)}</dd></div>
+            <div><dt class="text-xs text-muted">Agente</dt><dd class="text-sm font-medium mt-0.5">{agentName(order.expand?.agente)}</dd></div>
             <div class="sm:col-span-2">
-              <dt class="text-xs text-[#6B7280]">Documento</dt>
+              <dt class="text-xs text-muted">Documento</dt>
               <dd class="mt-1.5">
                 {#if isAdmin && order.stato === 'bozza'}
                   <div class="grid grid-cols-2 gap-2 max-w-md">
                     <button
                       type="button"
-                      class="min-h-11 rounded-2xl text-sm font-medium {senzaFattura ? 'bg-white border border-black/10' : 'bg-[#1A1A1A] text-white'}"
+                      class="min-h-11 rounded-2xl text-sm font-medium {senzaFattura ? 'bg-white border border-black/10' : 'bg-navy text-white'}"
                       disabled={busy}
                       onclick={() => setConFattura(true)}
                     >
@@ -654,7 +654,7 @@
                     </button>
                     <button
                       type="button"
-                      class="min-h-11 rounded-2xl text-sm font-medium {senzaFattura ? 'bg-[#1A1A1A] text-white' : 'bg-white border border-black/10'}"
+                      class="min-h-11 rounded-2xl text-sm font-medium {senzaFattura ? 'bg-navy text-white' : 'bg-white border border-black/10'}"
                       disabled={busy}
                       onclick={() => setConFattura(false)}
                     >
@@ -664,7 +664,7 @@
                 {:else}
                   <p class="text-sm font-medium">{senzaFattura ? 'Senza fattura' : 'Con fattura'}</p>
                 {/if}
-                <p class="text-xs text-[#6B7280] mt-1.5">
+                <p class="text-xs text-muted mt-1.5">
                   {#if senzaFattura}
                     Provvigione alla consegna. Non entra nel fatturato.
                   {:else}
@@ -674,13 +674,13 @@
               </dd>
             </div>
             <div class="sm:hidden">
-              <dt class="text-xs text-[#6B7280]">Canale</dt>
+              <dt class="text-xs text-muted">Canale</dt>
               <dd class="text-sm font-medium mt-0.5">{CANALE_LABELS[order.canale as OrderCanale] ?? order.canale}</dd>
             </div>
           </dl>
           {#if isAdmin}
             <label class="mt-4 block max-w-md">
-              <span class="mb-1 block text-xs font-medium text-[#3e4654]">Scheda senza accesso</span>
+              <span class="mb-1 block text-xs font-medium text-muted">Scheda senza accesso</span>
               <select class="field w-full" value={order.agente_esterno || ''} onchange={(e) => setAgenteEsterno(e.currentTarget.value)}>
                 <option value="">Nessuno</option>
                 {#each agentiEsterni as agente (agente.id)}
@@ -689,12 +689,12 @@
                   </option>
                 {/each}
               </select>
-              <span class="mt-1 block text-xs text-[#4e5968]">Non è un utente. Esterni e importatori esteri stanno qui, senza provvigione automatica.</span>
+              <span class="mt-1 block text-xs text-muted">Non è un utente. Esterni e importatori esteri stanno qui, senza provvigione automatica.</span>
             </label>
           {/if}
           {#if order.note}
             <div class="mt-4 pt-4 border-t border-black/5">
-              <p class="text-xs text-[#6B7280]">Note</p>
+              <p class="text-xs text-muted">Note</p>
               <p class="text-sm mt-1 whitespace-pre-line">{order.note}</p>
             </div>
           {/if}
@@ -703,7 +703,7 @@
         <Card className="!p-0 overflow-hidden">
           <h2 class="text-sm font-semibold px-5 pt-5 lg:px-6 lg:pt-6 mb-3">Righe ordine</h2>
           {#if items.length === 0}
-            <p class="px-6 py-10 text-center text-sm text-[#6B7280]">Nessuna riga</p>
+            <p class="px-6 py-10 text-center text-sm text-muted">Nessuna riga</p>
           {:else}
             <!-- Mobile -->
             <ul class="hidden divide-y divide-black/5">
@@ -711,7 +711,7 @@
                 <li class="px-5 py-3.5 flex items-start justify-between gap-3">
                   <div class="min-w-0">
                     <p class="text-sm font-medium truncate">{it.expand?.prodotto?.nome ?? 'Prodotto rimosso'}</p>
-                    <p class="text-xs text-[#6B7280] mt-0.5">
+                    <p class="text-xs text-muted mt-0.5">
                       {it.quantita} × {formatEuro(it.prezzo_unitario)}{#if it.sconto_percentuale} · −{it.sconto_percentuale}%{/if}
                     </p>
                   </div>
@@ -723,7 +723,7 @@
             <div class="table-scroll">
               <table class="w-full text-sm">
                 <thead>
-                  <tr class="text-left text-xs text-[#6B7280]">
+                  <tr class="text-left text-xs text-muted">
                     <th class="px-6 py-2 font-medium">Prodotto</th>
                     <th class="px-3 py-2 font-medium text-right">Qtà</th>
                     <th class="px-3 py-2 font-medium text-right">Prezzo</th>
@@ -736,7 +736,7 @@
                     <tr class="border-t border-black/5">
                       <td class="px-6 py-3 font-medium">
                         {it.expand?.prodotto?.nome ?? 'Prodotto rimosso'}
-                        <span class="text-xs text-[#9CA3AF] font-normal ml-1">{it.expand?.prodotto?.sku ?? ''}</span>
+                        <span class="text-xs text-subtle font-normal ml-1">{it.expand?.prodotto?.sku ?? ''}</span>
                       </td>
                       <td class="px-3 py-3 text-right">{it.quantita}</td>
                       <td class="px-3 py-3 text-right">{formatEuro(it.prezzo_unitario)}</td>
@@ -749,14 +749,14 @@
             </div>
           {/if}
           <div class="px-5 py-4 lg:px-6 border-t border-black/5 bg-black/[0.02] space-y-1 text-sm">
-            <div class="flex justify-between text-[#6B7280]">
+            <div class="flex justify-between text-muted">
               <span>Imponibile</span><span>{formatEuro(imponibileOf(order))}</span>
             </div>
-            <div class="flex justify-between text-[#6B7280]">
+            <div class="flex justify-between text-muted">
               <span>IVA {order.iva_percentuale != null ? `${order.iva_percentuale}%` : ''}</span>
               <span>{formatEuro(order.iva ?? (Number(order.totale) || 0) - imponibileOf(order))}</span>
             </div>
-            <div class="flex justify-between text-base font-bold pt-1">
+            <div class="flex justify-between text-base font-medium pt-1">
               <span>Totale</span><span>{formatEuro(order.totale)}</span>
             </div>
           </div>
@@ -765,9 +765,9 @@
         {#if isAdmin}
           <Card>
             <h2 class="text-sm font-semibold mb-1">Documenti dell’ordine</h2>
-            <p class="text-sm text-[#3e4654] mb-4">La proforma si genera ancora. La fattura, la ricevuta o un altro PDF si allegano qui, senza emettere una fattura nel gestionale.</p>
+            <p class="text-sm text-muted mb-4">La proforma si genera ancora. La fattura, la ricevuta o un altro PDF si allegano qui, senza emettere una fattura nel gestionale.</p>
             {#if orderFiles.length === 0}
-              <p class="text-sm text-[#3e4654] mb-4">Nessun file allegato.</p>
+              <p class="text-sm text-muted mb-4">Nessun file allegato.</p>
             {:else}
               <ul class="mb-4 divide-y divide-black/5">
                 {#each orderFiles as doc (doc.id)}
@@ -775,7 +775,7 @@
                     <Paperclip class="h-4 w-4 shrink-0" />
                     <div class="min-w-0 flex-1">
                       <a class="text-sm font-medium underline" href={fileUrl(doc)} target="_blank" rel="noreferrer">{doc.file || 'File'}</a>
-                      <p class="text-xs text-[#4e5968]">{doc.tipo}{doc.nota ? ` · ${doc.nota}` : ''}</p>
+                      <p class="text-xs text-muted">{doc.tipo}{doc.nota ? ` · ${doc.nota}` : ''}</p>
                     </div>
                     <button type="button" class="text-xs text-rose-700" onclick={() => deleteOrderFile(doc.id)}>Togli</button>
                   </li>
@@ -784,7 +784,7 @@
             {/if}
             <div class="grid gap-3 sm:grid-cols-[10rem_1fr]">
               <label class="block">
-                <span class="mb-1 block text-xs font-medium text-[#3e4654]">Tipo</span>
+                <span class="mb-1 block text-xs font-medium text-muted">Tipo</span>
                 <select class="field w-full" bind:value={fileTipo}>
                   <option value="fattura">Fattura</option>
                   <option value="ricevuta">Ricevuta</option>
@@ -793,7 +793,7 @@
                 </select>
               </label>
               <label class="block">
-                <span class="mb-1 block text-xs font-medium text-[#3e4654]">Nota</span>
+                <span class="mb-1 block text-xs font-medium text-muted">Nota</span>
                 <input class="field w-full" bind:value={fileNote} placeholder="Es. fattura del commercialista" />
               </label>
             </div>
@@ -819,17 +819,17 @@
         <div class="flex flex-col gap-2.5">
           {#if canOperate && nextStep && nextLabel[nextStep]}
             <Button disabled={busy} onclick={() => changeStato(nextStep)}>{busy ? 'Attendere…' : nextLabel[nextStep]}</Button>
-            <p class="text-xs text-[#6B7280]">{nextHint[nextStep]}</p>
+            <p class="text-xs text-muted">{nextHint[nextStep]}</p>
           {:else if delivered && senzaFattura}
             <p class="text-xs text-emerald-800 rounded-xl bg-emerald-50 p-3">
               Vendita chiusa senza fattura. La provvigione, se prevista, è maturata alla consegna e non entra nel fatturato.
             </p>
           {:else if delivered && !invoice}
-            <p class="text-xs text-[#1A1A1A] rounded-xl bg-[#FFF3CD] p-3">
+            <p class="text-xs text-ink rounded-xl bg-accent-soft p-3">
               Vendita chiusa. La fatturazione è sospesa: allega qui il PDF della fattura. La proforma resta disponibile.
             </p>
           {:else if !canOperate && order.stato === 'bozza'}
-            <p class="text-xs text-[#6B7280] rounded-xl bg-[#FFF3CD] p-3">
+            <p class="text-xs text-muted rounded-xl bg-accent-soft p-3">
               Ordine in attesa di conferma dall’amministrazione.
             </p>
           {/if}
@@ -854,7 +854,7 @@
             </Button>
           {/if}
           {#if isAdmin && (order.stato === 'bozza' || order.stato === 'annullato')}
-            <Button variant="ghost" className="!text-rose-600 hover:!bg-rose-50" disabled={busy} onclick={handleDelete}>
+            <Button variant="ghost" className="!text-accent-strong hover:!bg-rose-50" disabled={busy} onclick={handleDelete}>
               <Trash2 class="h-4 w-4" /> Elimina ordine
             </Button>
           {/if}

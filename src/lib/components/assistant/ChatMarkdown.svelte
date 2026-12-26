@@ -91,7 +91,7 @@
   .assistant-markdown :global(blockquote) {
     margin: 0.5em 0;
     padding-left: 0.85em;
-    border-left: 3px solid rgba(245, 213, 71, 0.85);
+    border-left: 3px solid rgba(241,85,47, 0.85);
     color: #4b5563;
   }
   .assistant-markdown :global(hr) {

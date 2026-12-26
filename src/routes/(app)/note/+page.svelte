@@ -238,7 +238,7 @@
   >
     <button
       type="button"
-      class="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-[#1A1A1A] bg-[#F3F4F6] active:scale-[0.98] transition-transform min-h-[44px]"
+      class="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-ink bg-wash active:scale-[0.98] transition-transform min-h-[44px]"
       onclick={() => (mobileDrawerOpen = !mobileDrawerOpen)}
     >
       {#if mobileDrawerOpen}
@@ -265,7 +265,7 @@
 
   <!-- Sidebar -->
   <aside
-    class="flex flex-col bg-[#F4F3F0] border-black/5 z-[60] lg:z-0
+    class="flex flex-col bg-wash border-black/5 z-[60] lg:z-0
       fixed lg:relative left-3 lg:left-auto bottom-[calc(var(--bottomnav-h)+var(--safe-bottom)+0.75rem)] lg:bottom-auto
       max-h-[min(72dvh,32rem)] lg:max-h-none w-[calc(100%-1.5rem)] lg:w-[min(100%,22rem)] xl:w-96 flex-shrink-0
       lg:border-r rounded-3xl lg:rounded-none shadow-2xl lg:shadow-none overflow-hidden
@@ -293,14 +293,14 @@
     </div>
 
     <div class="px-3 py-3 space-y-1 flex-shrink-0 border-b border-black/5 bg-white/30">
-      <p class="px-1 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF] mb-2">Navigazione</p>
+      <p class="px-1 text-[10px] font-medium text-subtle mb-2">Navigazione</p>
       <button
         type="button"
         class="w-full text-left rounded-xl px-3 py-2.5 text-sm font-medium transition-all min-h-[44px] flex items-center gap-2"
-        class:bg-[#1A1A1A]={selectedFolderId === null}
+        class:bg-navy={selectedFolderId === null}
         class:text-white={selectedFolderId === null}
         class:shadow-md={selectedFolderId === null}
-        class:text-[#6B7280]={selectedFolderId !== null}
+        class:text-muted={selectedFolderId !== null}
         class:hover:bg-white={selectedFolderId !== null}
         onclick={() => {
           selectedFolderId = null;
@@ -313,10 +313,10 @@
       <button
         type="button"
         class="w-full text-left rounded-xl px-3 py-2.5 text-sm transition-all min-h-[44px] flex items-center gap-2"
-        class:bg-[#FFF3CD]={selectedFolderId === '__root__'}
-        class:text-[#1A1A1A]={selectedFolderId === '__root__'}
+        class:bg-accent-soft={selectedFolderId === '__root__'}
+        class:text-ink={selectedFolderId === '__root__'}
         class:font-medium={selectedFolderId === '__root__'}
-        class:text-[#6B7280]={selectedFolderId !== '__root__'}
+        class:text-muted={selectedFolderId !== '__root__'}
         class:hover:bg-white={selectedFolderId !== '__root__'}
         onclick={() => {
           selectedFolderId = '__root__';
@@ -327,13 +327,13 @@
         Senza cartella
       </button>
 
-      <p class="px-1 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">Cartelle</p>
+      <p class="px-1 pt-3 pb-1 text-[10px] font-medium text-subtle">Cartelle</p>
       {#if loading}
-        <div class="flex justify-center py-6 text-[#6B7280]">
+        <div class="flex justify-center py-6 text-muted">
           <Loader2 class="h-6 w-6 animate-spin" />
         </div>
       {:else if folders.length === 0}
-        <p class="text-xs text-[#6B7280] px-2 py-2 leading-relaxed">
+        <p class="text-xs text-muted px-2 py-2 leading-relaxed">
           Nessuna cartella. Crea la prima con l’icona <FolderPlus class="inline h-3.5 w-3.5" />.
         </p>
       {:else if showFlatFolders}
@@ -341,10 +341,10 @@
           <button
             type="button"
             class="w-full text-left rounded-xl px-3 py-2.5 text-sm min-h-[44px] transition-colors flex items-center gap-2"
-            class:bg-[#FFF3CD]={selectedFolderId === folder.id}
+            class:bg-accent-soft={selectedFolderId === folder.id}
             class:font-medium={selectedFolderId === folder.id}
-            class:text-[#1A1A1A]={selectedFolderId === folder.id}
-            class:text-[#6B7280]={selectedFolderId !== folder.id}
+            class:text-ink={selectedFolderId === folder.id}
+            class:text-muted={selectedFolderId !== folder.id}
             class:hover:bg-white={selectedFolderId !== folder.id}
             onclick={() => selectFolder(folder.id)}
           >
@@ -358,9 +358,9 @@
     </div>
 
     <div class="flex-1 overflow-y-auto p-2 min-h-0 overscroll-contain">
-      <p class="px-2 pb-2 text-[10px] font-bold uppercase tracking-wider text-[#9CA3AF]">Note in vista</p>
+      <p class="px-2 pb-2 text-[10px] font-medium text-subtle">Note in vista</p>
       {#if loading}
-        <div class="flex justify-center py-8 text-[#6B7280]">
+        <div class="flex justify-center py-8 text-muted">
           <Loader2 class="h-6 w-6 animate-spin" />
         </div>
       {:else}
@@ -369,21 +369,21 @@
             type="button"
             class="w-full text-left rounded-xl px-3 py-3 mb-1.5 text-sm transition-all border min-h-[48px]"
             class:bg-white={selectedNoteId === n.id}
-            class:border-[#F5D547]={selectedNoteId === n.id}
+            class:border-accent={selectedNoteId === n.id}
             class:shadow-sm={selectedNoteId === n.id}
             class:border-transparent={selectedNoteId !== n.id}
             class:hover:border-neutral-200={selectedNoteId !== n.id}
             onclick={() => selectNote(n)}
           >
-            <span class="font-medium text-[#1A1A1A] line-clamp-2 block">{n.titolo || 'Senza titolo'}</span>
-            <span class="block text-[10px] text-[#9CA3AF] mt-1">
+            <span class="font-medium text-ink line-clamp-2 block">{n.titolo || 'Senza titolo'}</span>
+            <span class="block text-[10px] text-subtle mt-1">
               {n.updated
                 ? new Date(n.updated).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' })
                 : ''}
             </span>
           </button>
         {:else}
-          <p class="px-3 py-6 text-sm text-[#6B7280] text-center leading-relaxed">Nessuna nota qui. Crea una nuova nota.</p>
+          <p class="px-3 py-6 text-sm text-muted text-center leading-relaxed">Nessuna nota qui. Crea una nuova nota.</p>
         {/each}
       {/if}
     </div>
@@ -397,13 +397,13 @@
         <code class="bg-black/5 px-1 rounded">admin_notes</code> in PocketBase (vedi docs/POCKETBASE_SCHEMA.md).
       </div>
     {:else if loading && !selectedNote}
-      <div class="flex-1 flex items-center justify-center text-[#6B7280] py-16">
+      <div class="flex-1 flex items-center justify-center text-muted py-16">
         <Loader2 class="h-10 w-10 animate-spin" />
       </div>
     {:else if !selectedNote}
-      <div class="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 text-center text-[#6B7280]">
-        <div class="rounded-2xl bg-[#F3F4F6] p-4 mb-4">
-          <StickyNote class="h-12 w-12 text-[#D1D5DB]" />
+      <div class="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 text-center text-muted">
+        <div class="rounded-2xl bg-wash p-4 mb-4">
+          <StickyNote class="h-12 w-12 text-line-strong" />
         </div>
         <p class="text-sm max-w-sm leading-relaxed">Seleziona una nota dalla colonna sinistra o creane una nuova.</p>
         <Button variant="primary" size="sm" className="mt-6" onclick={createNote}>Nuova nota</Button>
@@ -417,7 +417,7 @@
         </div>
         <div class="flex flex-col sm:flex-row gap-3 sm:items-end">
           <div class="flex-1 min-w-0">
-            <label class="block text-xs font-medium text-[#6B7280] mb-1" for="note-cartella">Cartella</label>
+            <label class="block text-xs font-medium text-muted mb-1" for="note-cartella">Cartella</label>
             <select
               id="note-cartella"
               class="field w-full"
@@ -446,7 +446,7 @@
                 Salva
               {/if}
             </Button>
-            <Button variant="ghost" size="sm" className="!text-rose-600" onclick={deleteNote} title="Elimina">
+            <Button variant="ghost" size="sm" className="!text-accent-strong" onclick={deleteNote} title="Elimina">
               <Trash2 class="h-4 w-4" />
             </Button>
           </div>
@@ -454,7 +454,7 @@
       </div>
       <div class="flex-1 flex flex-col min-h-0 p-3 sm:p-5 overflow-hidden">
         {#if previewMode}
-          <div class="flex-1 overflow-y-auto rounded-2xl border border-black/5 bg-[#FAFAF9] p-4 sm:p-5 text-sm min-h-[200px] max-h-[calc(100vh-16rem)]">
+          <div class="flex-1 overflow-y-auto rounded-2xl border border-black/5 bg-wash p-4 sm:p-5 text-sm min-h-[200px] max-h-[calc(100vh-16rem)]">
             <ChatMarkdown content={editCorpo || '_Vuoto_'} />
           </div>
         {:else}
@@ -465,21 +465,21 @@
           ></textarea>
         {/if}
         {#if error}
-          <p class="text-xs text-rose-600 mt-2">{error}</p>
+          <p class="text-xs text-accent-strong mt-2">{error}</p>
         {/if}
-        <p class="text-[10px] text-[#9CA3AF] mt-3 flex flex-wrap gap-x-2 gap-y-1">
+        <p class="text-[10px] text-subtle mt-3 flex flex-wrap gap-x-2 gap-y-1">
           <span
             >{selectedNote.expand?.autore?.name ||
               selectedNote.expand?.autore?.email ||
               'Autore sconosciuto'}</span
           >
-          <span class="text-[#D1D5DB]">·</span>
+          <span class="text-line-strong">·</span>
           <span>
             {selectedNote.updated ? new Date(selectedNote.updated).toLocaleString('it-IT') : ''}
           </span>
           {#if noteCartellaId(selectedNote)}
-            <span class="text-[#D1D5DB]">·</span>
-            <span class="text-[#6B7280]">📁 {folderLabelById(noteCartellaId(selectedNote))}</span>
+            <span class="text-line-strong">·</span>
+            <span class="text-muted">📁 {folderLabelById(noteCartellaId(selectedNote))}</span>
           {/if}
         </p>
       </div>
@@ -491,7 +491,7 @@
   <div class="space-y-4 -mt-2">
     <Input id="folder-nome" label="Nome" bind:value={newFolderNome} placeholder="Es. Progetti 2026" />
     <div>
-      <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="folder-parent">Cartella padre (opzionale)</label>
+      <label class="block text-sm font-medium text-ink mb-1" for="folder-parent">Cartella padre (opzionale)</label>
       <select
         id="folder-parent"
         class="field w-full"

@@ -3,8 +3,9 @@
   import EmptyState from '$lib/components/ui/EmptyState.svelte';
   import KpiCard from '$lib/components/layout/KpiCard.svelte';
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
-  import { ymdLocal } from '$lib/utils/format';
+  import { ymdLocal, formatEuro } from '$lib/utils/format';
   import { onMount } from 'svelte';
+  import { page as route } from '$app/stores';
   import { goto } from '$app/navigation';
   import { ClientResponseError } from 'pocketbase';
   import { pb } from '$lib/pocketbase';
@@ -274,9 +275,6 @@
     return pb.files.getUrl(e as unknown as { id: string; collectionId: string; collectionName: string }, e.allegato);
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   function formatDate(s: string | null | undefined): string {
     if (!s) return '—';
@@ -290,13 +288,18 @@
       return '—';
     }
   }
+  // Dal pulsante «+»: apre subito la scheda nuova.
+  $: if ($route.url.searchParams.get('azione') === 'nuovo') {
+    openCreate();
+    goto('/uscite', { replaceState: true, noScroll: true, keepFocus: true });
+  }
 </script>
 
 <svelte:head>
   <title>Uscite / Note spese | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader
     titolo="Uscite & note spese"
     sottotitolo="Imponibile e IVA separati. Da Magazzino usa «Acquisto fornitore» o «Fattura fornitore» per collegare carichi e uscita senza doppia contabilità."
@@ -322,7 +325,7 @@
   {#if loading}
     <Spinner />
   {:else if !collectionMissing}
-    <section class="page-grid">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-3 [&>:first-child]:col-span-2 lg:[&>:first-child]:col-span-1">
       <KpiCard tone="dark" label={`Totale mese (${currentMonth})`} valore={formatEuro(totaleMeseCorrente)} />
       <KpiCard tone="yellow" label="Da gestire" valore={String(daGestire)} trend="flat" trendLabel="Programmate/future non completate" />
       <KpiCard label="Prossimi 14 giorni" valore={String(prossime14)} trend="flat" trendLabel="Scadenze in arrivo" />
@@ -331,7 +334,7 @@
     <Card className="!p-0 overflow-hidden">
       <div class="p-4 lg:p-5 flex flex-wrap gap-3 items-end border-b border-black/5">
         <div class="min-w-[9rem] flex-1 sm:flex-none">
-          <label class="block text-xs font-medium text-[#6B7280] mb-1" for="f-tipo">Tipo</label>
+          <label class="block text-xs font-medium text-muted mb-1" for="f-tipo">Tipo</label>
           <select id="f-tipo" class="field w-full sm:w-auto" bind:value={filterTipo}>
             <option value="tutti">Tutti</option>
             <option value="immediata">Immediata</option>
@@ -340,7 +343,7 @@
           </select>
         </div>
         <div class="min-w-[9rem] flex-1 sm:flex-none">
-          <label class="block text-xs font-medium text-[#6B7280] mb-1" for="f-mese">Mese</label>
+          <label class="block text-xs font-medium text-muted mb-1" for="f-mese">Mese</label>
           <input id="f-mese" type="month" class="field w-full sm:w-auto" bind:value={filterMese} />
         </div>
         <label class="flex items-center gap-2 text-sm cursor-pointer min-h-[44px]">
@@ -359,7 +362,7 @@
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <p class="font-medium truncate">{e.descrizione || '—'}</p>
-                  <p class="text-xs text-[#6B7280] mt-0.5 flex items-center gap-1">
+                  <p class="text-xs text-muted mt-0.5 flex items-center gap-1">
                     <Calendar class="h-3 w-3" />{formatDate(e.data_spesa)}
                     {#if e.categoria}· {e.categoria}{/if}
                     {#if e.numero_documento}· Doc. {e.numero_documento}{/if}
@@ -368,7 +371,7 @@
                 <div class="text-right shrink-0">
                   <p class="font-semibold">{formatEuro(Number(e.importo) || 0)}</p>
                   {#if e.iva_importo != null && Number(e.iva_importo) > 0}
-                    <p class="text-xs text-[#6B7280]">IVA {formatEuro(Number(e.iva_importo))}</p>
+                    <p class="text-xs text-muted">IVA {formatEuro(Number(e.iva_importo))}</p>
                   {/if}
                 </div>
               </div>
@@ -394,10 +397,10 @@
                   <a href="/magazzino" class="text-xs font-medium text-sky-700 underline">{movimentiCollegatiCount(e)} mov. magazzino</a>
                 {/if}
                 <span class="ml-auto flex">
-                  <button type="button" class="h-10 w-10 grid place-items-center rounded-xl text-[#6B7280] hover:bg-black/5" onclick={() => openEdit(e)} aria-label="Modifica">
+                  <button type="button" class="h-11 w-11 grid place-items-center rounded-full text-muted hover:bg-black/5" onclick={() => openEdit(e)} aria-label="Modifica">
                     <Pencil class="h-4 w-4" />
                   </button>
-                  <button type="button" class="h-10 w-10 grid place-items-center rounded-xl text-rose-600 hover:bg-rose-50" onclick={() => (deleteId = e.id)} aria-label="Elimina">
+                  <button type="button" class="h-11 w-11 grid place-items-center rounded-full text-accent-strong hover:bg-accent-soft" onclick={() => (deleteId = e.id)} aria-label="Elimina">
                     <Trash2 class="h-4 w-4" />
                   </button>
                 </span>
@@ -410,7 +413,7 @@
         <div class="table-scroll">
           <table class="w-full text-sm">
             <thead>
-              <tr class="border-b border-black/5 text-left text-xs text-[#6B7280]">
+              <tr class="border-b border-black/5 text-left text-xs text-muted">
                 <th class="px-4 py-3">Data</th>
                 <th class="px-3 py-3">Tipo</th>
                 <th class="px-3 py-3">Descrizione</th>
@@ -424,30 +427,30 @@
             </thead>
             <tbody>
               {#each filtered as e (e.id)}
-                <tr class="border-b border-black/5 last:border-0 hover:bg-[#FFFDE7]/50">
+                <tr class="border-b border-black/5 last:border-0 hover:bg-wash/50">
                   <td class="px-4 py-3 whitespace-nowrap">
-                    <span class="inline-flex items-center gap-1"><Calendar class="h-3.5 w-3.5 text-[#9CA3AF]" />{formatDate(e.data_spesa)}</span>
+                    <span class="inline-flex items-center gap-1"><Calendar class="h-3.5 w-3.5 text-subtle" />{formatDate(e.data_spesa)}</span>
                   </td>
                   <td class="px-3 py-3">
                     <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {EXPENSE_TIPO_BADGE[e.tipo as ExpenseTipo] ?? 'bg-gray-100'}">
                       {EXPENSE_TIPO_LABELS[e.tipo as ExpenseTipo] ?? e.tipo}
                     </span>
-                    <span class="block text-[11px] text-[#9CA3AF] mt-0.5">
+                    <span class="block text-[11px] text-subtle mt-0.5">
                       {EXPENSE_ORIGINE_LABELS[(e.origine as ExpenseOrigine) || 'manuale'] ?? 'Manuale'}
                     </span>
                   </td>
                   <td class="px-3 py-3">
                     <p class="font-medium">{e.descrizione || '—'}</p>
-                    {#if e.numero_documento}<p class="text-xs text-[#6B7280]">Doc. {e.numero_documento}</p>{/if}
-                    {#if e.categoria}<p class="text-xs text-[#6B7280]">{e.categoria}</p>{/if}
+                    {#if e.numero_documento}<p class="text-xs text-muted">Doc. {e.numero_documento}</p>{/if}
+                    {#if e.categoria}<p class="text-xs text-muted">{e.categoria}</p>{/if}
                   </td>
                   <td class="px-3 py-3 text-right font-semibold">{formatEuro(Number(e.importo) || 0)}</td>
-                  <td class="px-3 py-3 text-right text-[#6B7280]">
+                  <td class="px-3 py-3 text-right text-muted">
                     {e.iva_importo != null && Number(e.iva_importo) > 0 ? formatEuro(Number(e.iva_importo)) : '—'}
                   </td>
                   <td class="px-3 py-3">
                     {#if e.tipo === 'immediata'}
-                      <span class="text-xs text-[#6B7280]">Registrata</span>
+                      <span class="text-xs text-muted">Registrata</span>
                     {:else}
                       <button type="button" class="text-xs underline decoration-dotted" onclick={() => toggleCompletata(e)}>
                         {e.completata ? 'Completata' : 'Da sostenere'}
@@ -457,7 +460,7 @@
                   <td class="px-3 py-3 text-center">
                     {#if movimentiCollegatiCount(e) > 0}
                       <a href="/magazzino" class="text-xs font-medium text-sky-700 underline" title="{movimentiCollegatiCount(e)} movimenti collegati">{movimentiCollegatiCount(e)}</a>
-                    {:else}<span class="text-xs text-[#9CA3AF]">—</span>{/if}
+                    {:else}<span class="text-xs text-subtle">—</span>{/if}
                   </td>
                   <td class="px-3 py-3">
                     <span class="block text-xs">{EXPENSE_DOCUMENTO_LABELS[(e.documento as ExpenseDocumento) || 'nessuno'] ?? 'Senza fattura né scontrino'}</span>
@@ -468,8 +471,8 @@
                     {/if}
                   </td>
                   <td class="px-4 py-3 text-right whitespace-nowrap">
-                    <button type="button" class="p-2 rounded-xl text-[#6B7280] hover:bg-black/5" onclick={() => openEdit(e)} aria-label="Modifica"><Pencil class="h-4 w-4" /></button>
-                    <button type="button" class="p-2 rounded-xl text-rose-600 hover:bg-rose-50" onclick={() => (deleteId = e.id)} aria-label="Elimina"><Trash2 class="h-4 w-4" /></button>
+                    <button type="button" class="p-2 rounded-xl text-muted hover:bg-black/5" onclick={() => openEdit(e)} aria-label="Modifica"><Pencil class="h-4 w-4" /></button>
+                    <button type="button" class="p-2 rounded-xl text-accent-strong hover:bg-accent-soft" onclick={() => (deleteId = e.id)} aria-label="Elimina"><Trash2 class="h-4 w-4" /></button>
                   </td>
                 </tr>
               {/each}
@@ -499,7 +502,7 @@
       </p>
     {/if}
     <div>
-      <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="form-tipo">Tipo</label>
+      <label class="block text-sm font-medium text-ink mb-1" for="form-tipo">Tipo</label>
       <select
         id="form-tipo"
         class="field w-full"
@@ -512,7 +515,7 @@
     </div>
     <div class="grid sm:grid-cols-2 gap-4">
       <div>
-        <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="form-data">Data</label>
+        <label class="block text-sm font-medium text-ink mb-1" for="form-data">Data</label>
         <input
           id="form-data"
           type="date"
@@ -548,7 +551,7 @@
     </div>
     {#if !editingOrigineMagazzino}
       <div>
-        <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="form-origine">Origine contabile</label>
+        <label class="block text-sm font-medium text-ink mb-1" for="form-origine">Origine contabile</label>
         <select
           id="form-origine"
           class="field w-full"
@@ -563,7 +566,7 @@
     <Input id="form-desc" label="Descrizione" bind:value={formDescrizione} placeholder="Es. Fornitore energia" />
     <Input id="form-cat" label="Categoria (opz.)" bind:value={formCategoria} placeholder="Es. Utenze, Marketing" />
     <div>
-      <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="form-note">Note</label>
+      <label class="block text-sm font-medium text-ink mb-1" for="form-note">Note</label>
       <textarea
         id="form-note"
         rows="2"
@@ -573,18 +576,18 @@
       ></textarea>
     </div>
     {#if formTipo !== 'immediata'}
-      <label class="flex items-center gap-2 text-sm text-[#1A1A1A]">
+      <label class="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" bind:checked={formCompletata} class="rounded border-black/20" />
         Segna come già sostenuta / pagata
       </label>
     {/if}
     <div>
-      <span class="block text-sm font-medium text-[#1A1A1A] mb-1">Documento</span>
+      <span class="block text-sm font-medium text-ink mb-1">Documento</span>
       <div class="grid grid-cols-3 gap-2">
         {#each ['fattura', 'scontrino', 'nessuno'] as kind (kind)}
           <button
             type="button"
-            class="min-h-11 rounded-2xl px-2 text-sm font-medium {formDocumento === kind ? 'bg-[#1A1A1A] text-white' : 'bg-white border border-black/10'}"
+            class="min-h-11 rounded-2xl px-2 text-sm font-medium {formDocumento === kind ? 'bg-navy text-white' : 'bg-white border border-black/10'}"
             onclick={() => (formDocumento = kind as ExpenseDocumento)}
           >
             {EXPENSE_DOCUMENTO_LABELS[kind as ExpenseDocumento]}
@@ -593,14 +596,14 @@
       </div>
     </div>
     <div>
-      <label class="block text-sm font-medium text-[#1A1A1A] mb-1" for="form-file">
+      <label class="block text-sm font-medium text-ink mb-1" for="form-file">
         {formDocumento === 'nessuno' ? 'Allegato, se ne hai uno' : 'Allegato'}
       </label>
       <input
         id="form-file"
         type="file"
         accept=".pdf,.jpg,.jpeg,.png,.webp,image/*,application/pdf"
-        class="block w-full text-sm text-[#6B7280] file:mr-3 file:rounded-xl file:border-0 file:bg-[#FFF3CD] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[#1A1A1A]"
+        class="block w-full text-sm text-muted file:mr-3 file:rounded-xl file:border-0 file:bg-accent-soft file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink"
         bind:files={formFile}
       />
     </div>
@@ -624,8 +627,8 @@
     aria-modal="true"
   >
     <div class="bg-white rounded-3xl shadow-xl p-6 max-w-sm w-full">
-      <p class="font-medium text-[#1A1A1A]">Eliminare questa uscita?</p>
-      <p class="text-sm text-[#6B7280] mt-2">L’azione non è reversibile.</p>
+      <p class="font-medium text-ink">Eliminare questa uscita?</p>
+      <p class="text-sm text-muted mt-2">L’azione non è reversibile.</p>
       <div class="flex gap-2 mt-6 justify-end">
         <Button variant="ghost" onclick={() => (deleteId = null)}>Annulla</Button>
         <Button variant="primary" className="!bg-rose-600" onclick={confirmDelete} disabled={deleting}>

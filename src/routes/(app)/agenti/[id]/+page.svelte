@@ -1,6 +1,6 @@
 <script lang="ts">
   import Spinner from '$lib/components/ui/Spinner.svelte';
-  import { ymdLocal } from '$lib/utils/format';
+  import { ymdLocal, formatEuro } from '$lib/utils/format';
   import { page } from '$app/stores';
   import { browser } from '$app/environment';
   import { goto } from '$app/navigation';
@@ -126,9 +126,6 @@
     }
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   /** Imponibile usato per la provvigione (campo DB o ricavo da importo e %) */
   function commissionImponibileBase(c: AgentCommission): number {
@@ -226,7 +223,7 @@
         {
           label: 'Ordini consegnati',
           data: performanceMensile.values,
-          backgroundColor: '#F5D547',
+          backgroundColor: '#f2542d',
           borderRadius: 6
         }
       ]
@@ -235,7 +232,7 @@
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: '#E5E7EB' }, beginAtZero: true }
+        y: { grid: { color: '#e4e8f1' }, beginAtZero: true }
       }
     }
   };
@@ -533,19 +530,19 @@
   <title>Agente {agentName()} | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <div class="flex items-center gap-3">
     <button
       type="button"
-      class="h-11 w-11 grid place-items-center rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
+      class="h-11 w-11 hidden place-items-center lg:grid rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
       onclick={() => goto('/agenti')}
       aria-label="Indietro"
     >
       <ArrowLeft class="h-5 w-5" />
     </button>
     <div class="flex-1 min-w-0">
-      <h1 class="text-xl sm:text-3xl font-bold tracking-tight truncate">{agentName()}</h1>
-      <p class="text-sm text-[#6B7280] mt-0.5">{agentSubtitleEmail() || '—'}</p>
+      <h1 class="text-xl sm:text-3xl font-normal tracking-tight truncate">{agentName()}</h1>
+      <p class="text-sm text-muted mt-0.5">{agentSubtitleEmail() || '—'}</p>
     </div>
     <Button
       variant="ghost"
@@ -566,7 +563,7 @@
   {:else if !agent}
     <Card>
       <div class="py-16 text-center">
-        <p class="text-sm text-[#6B7280]">Agente non trovato</p>
+        <p class="text-sm text-muted">Agente non trovato</p>
         <Button variant="ghost" className="mt-4" onclick={() => goto('/agenti')}>
           Torna agli agenti
         </Button>
@@ -575,29 +572,29 @@
   {:else}
     <!-- Dashboard riepilogo provvigioni -->
     <div class="flex flex-wrap gap-4">
-      <div class="rounded-2xl bg-[#1A1A1A] px-5 py-4 text-white">
+      <div class="rounded-2xl bg-navy px-5 py-4 text-white">
         <p class="text-xs text-white/70">Provvigione totale</p>
-        <p class="text-2xl font-bold">{formatEuro(provvigioneTotale)}</p>
+        <p class="text-2xl font-normal">{formatEuro(provvigioneTotale)}</p>
       </div>
-      <div class="rounded-2xl bg-[#FFF3CD] px-5 py-4">
-        <p class="text-xs text-[#6B7280]">Da riscuotere</p>
-        <p class="text-2xl font-bold text-[#F5D547]">{formatEuro(totaleMaturate)}</p>
+      <div class="rounded-2xl bg-accent-soft px-5 py-4">
+        <p class="text-xs text-muted">Da riscuotere</p>
+        <p class="text-2xl font-normal text-accent-strong">{formatEuro(totaleMaturate)}</p>
       </div>
       <div class="rounded-2xl bg-green-50 px-5 py-4">
-        <p class="text-xs text-[#6B7280]">Liquidate</p>
-        <p class="text-2xl font-bold text-green-600">{formatEuro(totaleLiquidate)}</p>
+        <p class="text-xs text-muted">Liquidate</p>
+        <p class="text-2xl font-normal text-ink">{formatEuro(totaleLiquidate)}</p>
       </div>
-      <div class="rounded-2xl bg-[#E5E7EB] px-5 py-4">
-        <p class="text-xs text-[#6B7280]">Percentuale</p>
-        <p class="text-2xl font-bold text-[#1A1A1A]">{agent?.provvigione_percentuale ?? 0}%</p>
-      </div>
-      <div class="rounded-2xl bg-white/70 px-5 py-4">
-        <p class="text-xs text-[#6B7280]">Fatturato</p>
-        <p class="text-2xl font-bold text-[#1A1A1A]">{formatEuro(fatturatoAgente)}</p>
+      <div class="rounded-2xl bg-line px-5 py-4">
+        <p class="text-xs text-muted">Percentuale</p>
+        <p class="text-2xl font-normal text-ink">{agent?.provvigione_percentuale ?? 0}%</p>
       </div>
       <div class="rounded-2xl bg-white/70 px-5 py-4">
-        <p class="text-xs text-[#6B7280]">Non fatturato</p>
-        <p class="text-2xl font-bold text-[#1A1A1A]">{formatEuro(nonFatturatoAgente)}</p>
+        <p class="text-xs text-muted">Fatturato</p>
+        <p class="text-2xl font-normal text-ink">{formatEuro(fatturatoAgente)}</p>
+      </div>
+      <div class="rounded-2xl bg-white/70 px-5 py-4">
+        <p class="text-xs text-muted">Non fatturato</p>
+        <p class="text-2xl font-normal text-ink">{formatEuro(nonFatturatoAgente)}</p>
       </div>
     </div>
 
@@ -622,7 +619,7 @@
       <div class="grid gap-5 lg:grid-cols-3">
         <Card>
           <div class="flex items-center justify-between mb-4">
-            <h2 class="text-sm font-medium text-[#1A1A1A]">Clienti assegnati</h2>
+            <h2 class="text-sm font-medium text-ink">Clienti assegnati</h2>
             <Button
               variant="ghost"
               size="sm"
@@ -639,17 +636,17 @@
                 class="flex items-center justify-between py-2 border-b border-black/5 last:border-0 group rounded-lg px-2 -mx-2"
               >
                 <div
-                  class="flex-1 min-w-0 cursor-pointer hover:bg-[#FFFDE7] rounded-lg py-1 -my-1 px-1 -mx-1"
+                  class="flex-1 min-w-0 cursor-pointer hover:bg-wash rounded-lg py-1 -my-1 px-1 -mx-1"
                   onclick={() => goto(`/clienti/${c.id}`)}
                   role="button"
                   tabindex="0"
                   onkeydown={(e) => e.key === 'Enter' && goto(`/clienti/${c.id}`)}
                 >
-                  <span class="text-sm font-medium text-[#1A1A1A]">{c.ragione_sociale ?? '—'}</span>
+                  <span class="text-sm font-medium text-ink">{c.ragione_sociale ?? '—'}</span>
                 </div>
                 <button
                   type="button"
-                  class="p-1.5 rounded-lg text-[#6B7280] hover:bg-red-50 hover:text-red-600 transition-colors"
+                  class="p-1.5 rounded-lg text-muted hover:bg-red-50 hover:text-red-600 transition-colors"
                   onclick={(e) => { e.stopPropagation(); removeClient(c.id); }}
                   disabled={removingClientId === c.id}
                   title="Rimuovi da questo agente"
@@ -661,40 +658,40 @@
             {/each}
           </div>
           {#if clients.length > 20}
-            <p class="text-xs text-[#6B7280] mt-2">+{clients.length - 20} altri</p>
+            <p class="text-xs text-muted mt-2">+{clients.length - 20} altri</p>
           {/if}
           {#if clients.length === 0}
-            <p class="py-8 text-center text-sm text-[#6B7280]">Nessun cliente assegnato</p>
+            <p class="py-8 text-center text-sm text-muted">Nessun cliente assegnato</p>
           {/if}
         </Card>
 
         <Card>
-          <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Ordini recenti</h2>
+          <h2 class="text-sm font-medium text-ink mb-4">Ordini recenti</h2>
           <div class="space-y-2 max-h-64 overflow-y-auto">
             {#each orders.slice(0, 10) as o}
               <div
-                class="flex items-center justify-between py-2 border-b border-black/5 last:border-0 cursor-pointer hover:bg-[#FFFDE7] rounded-lg px-2 -mx-2"
+                class="flex items-center justify-between py-2 border-b border-black/5 last:border-0 cursor-pointer hover:bg-wash rounded-lg px-2 -mx-2"
                 onclick={() => goto(`/ordini/${o.id}`)}
                 role="button"
                 tabindex="0"
                 onkeydown={(e) => e.key === 'Enter' && goto(`/ordini/${o.id}`)}
               >
                 <div>
-                  <span class="text-sm font-medium text-[#1A1A1A]">{o.numero_ordine ?? '—'}</span>
-                  <span class="text-xs text-[#6B7280] ml-2">{formatDate(o.data_ordine)}</span>
+                  <span class="text-sm font-medium text-ink">{o.numero_ordine ?? '—'}</span>
+                  <span class="text-xs text-muted ml-2">{formatDate(o.data_ordine)}</span>
                 </div>
-                <span class="text-sm font-bold text-[#1A1A1A]">{formatEuro(o.totale ?? 0)}</span>
+                <span class="text-sm font-medium text-ink">{formatEuro(o.totale ?? 0)}</span>
               </div>
             {/each}
           </div>
           {#if orders.length === 0}
-            <p class="py-8 text-center text-sm text-[#6B7280]">Nessun ordine</p>
+            <p class="py-8 text-center text-sm text-muted">Nessun ordine</p>
           {/if}
         </Card>
 
         <Card className="lg:col-span-1">
-          <h2 class="text-sm font-medium text-[#1A1A1A] mb-1">Ordini consegnati</h2>
-          <p class="text-xs text-[#6B7280] mb-4">Non è il fatturato: quello è la cifra qui sopra.</p>
+          <h2 class="text-sm font-medium text-ink mb-1">Ordini consegnati</h2>
+          <p class="text-xs text-muted mb-4">Non è il fatturato: quello è la cifra qui sopra.</p>
           <div class="h-48">
             <BarChart config={perfChartConfig} />
           </div>
@@ -704,8 +701,8 @@
 
     {#if activeTab === 'provvigioni'}
       <Card>
-        <p class="text-sm text-[#6B7280] mb-4">
-          <strong class="text-[#1A1A1A]">Una provvigione per ordine.</strong>
+        <p class="text-sm text-muted mb-4">
+          <strong class="text-ink">Una provvigione per ordine.</strong>
           Con fattura matura quando la fattura (non la proforma) è <strong>pagata</strong>.
           Senza fattura matura alla <strong>consegna</strong> e non entra nel fatturato.
           Piramide: se ha un agente padre, la sua % è tolta da quella del padre (non si somma).
@@ -713,17 +710,17 @@
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
           <div class="flex flex-wrap gap-4">
             <div>
-              <p class="text-xs text-[#6B7280]">Maturate</p>
-              <p class="text-xl font-bold text-[#F5D547]">{formatEuro(totaleMaturate)}</p>
+              <p class="text-xs text-muted">Maturate</p>
+              <p class="text-xl font-medium text-accent-strong">{formatEuro(totaleMaturate)}</p>
             </div>
             <div>
-              <p class="text-xs text-[#6B7280]">Liquidate</p>
-              <p class="text-xl font-bold text-green-600">{formatEuro(totaleLiquidate)}</p>
+              <p class="text-xs text-muted">Liquidate</p>
+              <p class="text-xl font-medium text-green-600">{formatEuro(totaleLiquidate)}</p>
             </div>
             {#if selectedCommissionIds.length > 0}
               <div>
-                <p class="text-xs text-[#6B7280]">Selezionate</p>
-                <p class="text-xl font-bold text-[#1A1A1A]">{formatEuro(totaleSelectedMaturate)}</p>
+                <p class="text-xs text-muted">Selezionate</p>
+                <p class="text-xl font-medium text-ink">{formatEuro(totaleSelectedMaturate)}</p>
               </div>
             {/if}
           </div>
@@ -749,7 +746,7 @@
               <Button
                 variant="primary"
                 size="sm"
-                className="rounded-2xl !bg-[#1A1A1A]"
+                className="rounded-2xl !bg-navy"
                 disabled={selectedCommissionIds.length === 0}
                 onclick={openLiquidateSelected}
               >
@@ -759,7 +756,7 @@
               <Button
                 variant="primary"
                 size="sm"
-                className="rounded-2xl !bg-[#6B7280]"
+                className="rounded-2xl !bg-muted"
                 onclick={openLiquidateAll}
               >
                 <CheckCircle class="h-4 w-4" />
@@ -774,17 +771,17 @@
             <thead>
               <tr class="border-b border-black/5">
                 <th class="px-2 py-3 w-10" aria-label="Seleziona"></th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Ordine</th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Imponibile base</th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">%</th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Importo</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Stato</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Data</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-muted">Ordine</th>
+                <th class="px-4 py-3 text-right text-xs font-medium text-muted">Imponibile base</th>
+                <th class="px-4 py-3 text-right text-xs font-medium text-muted">%</th>
+                <th class="px-4 py-3 text-right text-xs font-medium text-muted">Importo</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-muted">Stato</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-muted">Data</th>
               </tr>
             </thead>
             <tbody>
               {#each commissions as c}
-                <tr class="border-b border-black/5 last:border-0 hover:bg-[#FFFDE7]">
+                <tr class="border-b border-black/5 last:border-0 hover:bg-wash">
                   <td class="px-2 py-3 align-middle">
                     {#if c.stato === 'maturata'}
                       <input
@@ -796,19 +793,19 @@
                       />
                     {/if}
                   </td>
-                  <td class="px-4 py-3 font-medium text-[#1A1A1A]">
+                  <td class="px-4 py-3 font-medium text-ink">
                     {#if commissionOrdineId(c)}
                       <a
                         href="/ordini/{commissionOrdineId(c)}"
-                        class="text-[#1A1A1A] underline decoration-[#F5D547] hover:text-[#6B7280]"
+                        class="text-ink underline decoration-accent hover:text-muted"
                       >{commissionNumeroOrdine(c)}</a>
                     {:else}
                       {commissionNumeroOrdine(c)}
                     {/if}
                   </td>
-                  <td class="px-4 py-3 text-right text-[#6B7280]">{formatEuro(commissionImponibileBase(c))}</td>
-                  <td class="px-4 py-3 text-right text-[#6B7280]">{c.percentuale ?? 0}%</td>
-                  <td class="px-4 py-3 text-right font-bold text-[#1A1A1A]">{formatEuro(c.importo ?? 0)}</td>
+                  <td class="px-4 py-3 text-right text-muted">{formatEuro(commissionImponibileBase(c))}</td>
+                  <td class="px-4 py-3 text-right text-muted">{c.percentuale ?? 0}%</td>
+                  <td class="px-4 py-3 text-right font-medium text-ink">{formatEuro(c.importo ?? 0)}</td>
                   <td class="px-4 py-3">
                     <span
                       class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {COMMISSION_STATO_BADGE[
@@ -818,7 +815,7 @@
                       {COMMISSION_STATO_LABELS[c.stato as CommissionStato]}
                     </span>
                   </td>
-                  <td class="px-4 py-3 text-[#6B7280]">
+                  <td class="px-4 py-3 text-muted">
                     {c.stato === 'liquidata' && c.data_liquidazione
                       ? formatDate(c.data_liquidazione)
                       : formatDate(c.data_maturata)}
@@ -829,7 +826,7 @@
           </table>
         </div>
         {#if commissions.length === 0}
-          <p class="py-12 text-center text-sm text-[#6B7280]">Nessuna provvigione</p>
+          <p class="py-12 text-center text-sm text-muted">Nessuna provvigione</p>
         {/if}
       </Card>
     {/if}
@@ -845,7 +842,7 @@
 >
   <form onsubmit={(e) => { e.preventDefault(); saveConfig(); }} class="space-y-5">
     <div>
-      <label for="pct" class="block text-sm font-medium text-[#1A1A1A] mb-2">
+      <label for="pct" class="block text-sm font-medium text-ink mb-2">
         Percentuale provvigione (%)
       </label>
       <input
@@ -857,12 +854,12 @@
         bind:value={provvigionePercentuale}
         class="field w-full"
       />
-      <p class="mt-2 text-xs text-[#6B7280]">
+      <p class="mt-2 text-xs text-muted">
         Se è un subagente, questa % è la sua quota sull’imponibile, tolta da quella dell’agente padre (piramide, non extra).
       </p>
     </div>
     <div>
-      <label for="padre" class="block text-sm font-medium text-[#1A1A1A] mb-2">Agente padre (subagente)</label>
+      <label for="padre" class="block text-sm font-medium text-ink mb-2">Agente padre (subagente)</label>
       <select id="padre" bind:value={agentePadreId} class="field w-full">
         <option value="">Nessuno — è un agente diretto</option>
         {#each otherAgents as a}
@@ -890,7 +887,7 @@
 >
   <form onsubmit={(e) => { e.preventDefault(); assignClient(); }} class="space-y-5">
     <div>
-      <label for="client_select" class="block text-sm font-medium text-[#1A1A1A] mb-2">
+      <label for="client_select" class="block text-sm font-medium text-ink mb-2">
         Seleziona cliente da assegnare
       </label>
       <select
@@ -904,7 +901,7 @@
         {/each}
       </select>
       {#if availableClients.length === 0 && addClientModalOpen}
-        <p class="text-xs text-[#6B7280] mt-2">Tutti i clienti sono già assegnati a questo agente.</p>
+        <p class="text-xs text-muted mt-2">Tutti i clienti sono già assegnati a questo agente.</p>
       {/if}
     </div>
     <div class="flex justify-end gap-3">
@@ -929,7 +926,7 @@
   }}
 >
   <form onsubmit={(e) => { e.preventDefault(); liquidaProvvigioni(); }} class="space-y-5">
-    <p class="text-sm text-[#6B7280]">
+    <p class="text-sm text-muted">
       Segna come liquidate <strong>{liquidateModalCount}</strong> provvigioni per un totale di
       <strong>{formatEuro(liquidateModalTotal)}</strong>.
       {#if liquidateTarget !== 'all'}
@@ -937,7 +934,7 @@
       {/if}
     </p>
     <div>
-      <label for="liq_date" class="block text-sm font-medium text-[#1A1A1A] mb-2">
+      <label for="liq_date" class="block text-sm font-medium text-ink mb-2">
         Data liquidazione
       </label>
       <input

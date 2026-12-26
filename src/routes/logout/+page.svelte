@@ -11,4 +11,4 @@
   });
 </script>
 
-<div class="min-h-dvh flex items-center justify-center text-sm text-[#6B7280]">Disconnessione in corso…</div>
+<div class="min-h-dvh flex items-center justify-center text-sm text-muted">Disconnessione in corso…</div>

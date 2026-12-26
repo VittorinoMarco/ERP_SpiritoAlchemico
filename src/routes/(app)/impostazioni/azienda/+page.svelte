@@ -83,14 +83,14 @@
 
 <svelte:head><title>Dati azienda | ERP Spirito Alchemico</title></svelte:head>
 
-<div class="space-y-5 fade-in max-w-3xl">
+<div class="space-y-5 max-w-3xl">
   <PageHeader
     titolo="Dati fiscali azienda"
     sottotitolo="Servono per proforma, copie gestionali e, dopo, FatturaPA. Non inventare P.IVA: inserisci quella vera."
   />
 
   {#if loading}
-    <p class="text-sm text-[#6B7280]">Caricamento…</p>
+    <p class="text-sm text-muted">Caricamento…</p>
   {:else}
     <Card>
       <p class="text-sm mb-4 {ready ? 'text-emerald-800' : 'text-amber-800'}">
@@ -160,7 +160,7 @@
           <input id="em" type="email" class="field w-full" bind:value={form.email} />
         </div>
         {#if notice}
-          <p class="sm:col-span-2 text-sm text-[#6B7280]">{notice}</p>
+          <p class="sm:col-span-2 text-sm text-muted">{notice}</p>
         {/if}
         <div class="sm:col-span-2">
           <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Salvataggio…' : 'Salva'}</Button>

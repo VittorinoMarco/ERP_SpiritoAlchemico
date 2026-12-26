@@ -1,6 +1,6 @@
 <script lang="ts">
   import Spinner from '$lib/components/ui/Spinner.svelte';
-  import { ymdLocal } from '$lib/utils/format';
+  import { ymdLocal, formatEuro } from '$lib/utils/format';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
@@ -256,26 +256,23 @@
     }
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 </script>
 
 <svelte:head>
   <title>Fattura {invoice?.numero_fattura ?? ''} | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <div class="flex items-center gap-3">
     <button
       type="button"
-      class="h-11 w-11 grid place-items-center rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
+      class="h-11 w-11 hidden place-items-center lg:grid rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
       onclick={() => goto('/fatture')}
       aria-label="Indietro"
     >
       <ArrowLeft class="h-5 w-5" />
     </button>
-    <h1 class="text-xl sm:text-3xl font-bold tracking-tight truncate">
+    <h1 class="text-xl sm:text-3xl font-normal tracking-tight truncate">
       {isProformaDoc ? 'Proforma' : 'Fattura'} {invoice?.numero_fattura ?? ''}
     </h1>
   </div>
@@ -299,7 +296,7 @@
   {:else if !invoice}
     <Card>
       <div class="py-16 text-center">
-        <p class="text-sm text-[#6B7280]">Fattura non trovata</p>
+        <p class="text-sm text-muted">Fattura non trovata</p>
         <Button variant="ghost" className="mt-4" onclick={() => goto('/fatture')}>
           Torna alle fatture
         </Button>
@@ -318,44 +315,44 @@
             {isScaduta ? 'Scaduta' : STATO_LABELS[invoice.stato as InvoiceStato]}
           </span>
           {#if invoice.tipo}
-            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#FFF3CD] text-[#1A1A1A]">
+            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium bg-accent-soft text-ink">
               {TIPO_LABELS[invoice.tipo]}
             </span>
           {/if}
           {#if invoice.stato === 'pagata' && invoice.data_pagamento}
-            <span class="text-sm text-[#6B7280]">
+            <span class="text-sm text-muted">
               Pagata il {formatDate(invoice.data_pagamento)}
             </span>
           {/if}
         </div>
         <dl class="grid gap-2 sm:grid-cols-2">
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Data emissione</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{formatDate(invoice.data_emissione)}</dd>
+            <dt class="text-sm text-muted">Data emissione</dt>
+            <dd class="text-sm font-medium text-ink">{formatDate(invoice.data_emissione)}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Data scadenza</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{formatDate(invoice.data_scadenza)}</dd>
+            <dt class="text-sm text-muted">Data scadenza</dt>
+            <dd class="text-sm font-medium text-ink">{formatDate(invoice.data_scadenza)}</dd>
           </div>
           <div class="flex justify-between sm:block sm:col-span-2">
-            <dt class="text-sm text-[#6B7280]">Cliente</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">
+            <dt class="text-sm text-muted">Cliente</dt>
+            <dd class="text-sm font-medium text-ink">
               {invoice.expand?.cliente?.ragione_sociale ?? '—'}
             </dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Imponibile</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">
+            <dt class="text-sm text-muted">Imponibile</dt>
+            <dd class="text-sm font-medium text-ink">
               {formatEuro(invoice.totale_imponibile ?? 0)}
             </dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">IVA</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{formatEuro(invoice.iva ?? 0)}</dd>
+            <dt class="text-sm text-muted">IVA</dt>
+            <dd class="text-sm font-medium text-ink">{formatEuro(invoice.iva ?? 0)}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Totale</dt>
-            <dd class="text-lg font-bold text-[#1A1A1A]">{formatEuro(invoice.totale ?? 0)}</dd>
+            <dt class="text-sm text-muted">Totale</dt>
+            <dd class="text-lg font-medium text-ink">{formatEuro(invoice.totale ?? 0)}</dd>
           </div>
         </dl>
       </Card>
@@ -365,19 +362,19 @@
         <div class="flex flex-col gap-3">
           <Button
             variant="secondary"
-            className="rounded-2xl w-full !bg-[#F5D547] !text-[#1A1A1A]"
+            className="rounded-2xl w-full !bg-accent !text-ink"
             onclick={downloadPdf}
           >
             <FileDown class="h-4 w-4" />
             Scarica {isProformaDoc ? 'proforma' : 'copia gestionale'}
           </Button>
           {#if isProformaDoc && invoice.stato !== 'convertita'}
-            <p class="rounded-2xl bg-[#FFF3CD] px-3 py-3 text-sm text-[#1A1A1A]">
+            <p class="rounded-2xl bg-accent-soft px-3 py-3 text-sm text-ink">
               Fatturazione sospesa. Questa resta una proforma: la fattura PDF si allega all’ordine.
             </p>
             <Button
               variant="primary"
-              className="rounded-2xl w-full !bg-[#1A1A1A]"
+              className="rounded-2xl w-full !bg-navy"
               disabled={converting || !invoice.ordine}
               onclick={allegaProformaAllOrdine}
             >
@@ -388,7 +385,7 @@
           {#if !isProformaDoc && invoice.stato === 'emessa'}
             <Button
               variant="primary"
-              className="rounded-2xl w-full !bg-[#1A1A1A]"
+              className="rounded-2xl w-full !bg-navy"
               onclick={() => {
                 dataPagamento = today;
                 pagamentoModalOpen = true;
@@ -405,23 +402,23 @@
     <!-- Ordine collegato -->
     {#if invoice.expand?.ordine}
       <Card>
-        <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Ordine collegato</h2>
+        <h2 class="text-sm font-medium text-ink mb-4">Ordine collegato</h2>
         <div class="flex flex-wrap gap-4 mb-4">
           <div>
-            <span class="text-xs text-[#6B7280]">N. Ordine</span>
-            <p class="font-medium text-[#1A1A1A]">
+            <span class="text-xs text-muted">N. Ordine</span>
+            <p class="font-medium text-ink">
               {invoice.expand.ordine.numero_ordine ?? '—'}
             </p>
           </div>
           <div>
-            <span class="text-xs text-[#6B7280]">Data ordine</span>
-            <p class="font-medium text-[#1A1A1A]">
+            <span class="text-xs text-muted">Data ordine</span>
+            <p class="font-medium text-ink">
               {formatDate(invoice.expand.ordine.data_ordine)}
             </p>
           </div>
           <div>
-            <span class="text-xs text-[#6B7280]">Totale</span>
-            <p class="font-bold text-[#1A1A1A]">
+            <span class="text-xs text-muted">Totale</span>
+            <p class="font-medium text-ink">
               {formatEuro(invoice.expand.ordine.totale ?? 0)}
             </p>
           </div>
@@ -430,23 +427,23 @@
           <table class="w-full text-sm">
             <thead>
               <tr class="border-b border-black/5">
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280]">Prodotto</th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Qtà</th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Prezzo</th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Sconto %</th>
-                <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280]">Totale</th>
+                <th class="px-4 py-3 text-left text-xs font-medium text-muted">Prodotto</th>
+                <th class="px-4 py-3 text-right text-xs font-medium text-muted">Qtà</th>
+                <th class="px-4 py-3 text-right text-xs font-medium text-muted">Prezzo</th>
+                <th class="px-4 py-3 text-right text-xs font-medium text-muted">Sconto %</th>
+                <th class="px-4 py-3 text-right text-xs font-medium text-muted">Totale</th>
               </tr>
             </thead>
             <tbody>
               {#each orderItems as item}
-                <tr class="border-b border-black/5 last:border-0 hover:bg-[#FFFDE7]">
-                  <td class="px-4 py-3 font-medium text-[#1A1A1A]">
+                <tr class="border-b border-black/5 last:border-0 hover:bg-wash">
+                  <td class="px-4 py-3 font-medium text-ink">
                     {item.expand?.prodotto?.nome ?? '—'} ({item.expand?.prodotto?.sku ?? '—'})
                   </td>
-                  <td class="px-4 py-3 text-right text-[#6B7280]">{item.quantita}</td>
-                  <td class="px-4 py-3 text-right text-[#6B7280]">{formatEuro(item.prezzo_unitario)}</td>
-                  <td class="px-4 py-3 text-right text-[#6B7280]">{item.sconto_percentuale ?? 0}%</td>
-                  <td class="px-4 py-3 text-right font-medium text-[#1A1A1A]">{formatEuro(item.totale_riga)}</td>
+                  <td class="px-4 py-3 text-right text-muted">{item.quantita}</td>
+                  <td class="px-4 py-3 text-right text-muted">{formatEuro(item.prezzo_unitario)}</td>
+                  <td class="px-4 py-3 text-right text-muted">{item.sconto_percentuale ?? 0}%</td>
+                  <td class="px-4 py-3 text-right font-medium text-ink">{formatEuro(item.totale_riga)}</td>
                 </tr>
               {/each}
             </tbody>
@@ -455,8 +452,8 @@
       </Card>
     {:else}
       <Card>
-        <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Righe fattura</h2>
-        <p class="text-sm text-[#6B7280]">Nessun ordine collegato. La fattura mostra il totale complessivo.</p>
+        <h2 class="text-sm font-medium text-ink mb-4">Righe fattura</h2>
+        <p class="text-sm text-muted">Nessun ordine collegato. La fattura mostra il totale complessivo.</p>
       </Card>
     {/if}
   {/if}
@@ -471,7 +468,7 @@
 >
   <form onsubmit={(e) => { e.preventDefault(); segnaPagata(); }} class="space-y-5">
     <div>
-      <label for="data_pagamento" class="block text-sm font-medium text-[#1A1A1A] mb-2">
+      <label for="data_pagamento" class="block text-sm font-medium text-ink mb-2">
         Data pagamento
       </label>
       <input
@@ -481,7 +478,7 @@
         required
         class="field w-full"
       />
-      <p class="mt-2 text-xs text-[#6B7280]">
+      <p class="mt-2 text-xs text-muted">
         Se l’ordine ha un agente, in questo momento matura la sua provvigione (imponibile × %, IVA esclusa).
       </p>
     </div>

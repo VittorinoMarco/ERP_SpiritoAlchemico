@@ -3,6 +3,7 @@
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import { formatEuro } from '$lib/utils/format';
   import { onMount } from 'svelte';
+  import { page as route } from '$app/stores';
   import { goto } from '$app/navigation';
   import { pb } from '$lib/pocketbase';
   import Card from '$lib/components/ui/Card.svelte';
@@ -138,9 +139,14 @@
     a.click();
     URL.revokeObjectURL(url);
   }
+  // Dal pulsante «+»: apre subito la scheda nuova.
+  $: if ($route.url.searchParams.get('azione') === 'nuovo') {
+    openNewModal();
+    goto('/prodotti', { replaceState: true, noScroll: true, keepFocus: true });
+  }
 </script>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader titolo="Prodotti" sottotitolo="Catalogo, listini per canale e stato di vendita.">
     <Button variant="ghost" size="sm" onclick={exportCsv}>
       <Download class="h-4 w-4" />
@@ -170,7 +176,7 @@
     <div class="flex flex-wrap items-center gap-2">
       <div class="relative flex-1 min-w-[200px] sm:min-w-0 sm:flex-initial">
         <Search
-          class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]"
+          class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle"
         />
         <input
           type="text"
@@ -182,12 +188,12 @@
     </div>
   </div>
 
-  <Card className="overflow-hidden p-0">
+  <Card className="p-0 md:overflow-hidden max-md:!bg-transparent max-md:!shadow-none">
     {#if loading}
       <Spinner />
     {:else}
       <!-- Desktop table -->
-      <div class="table-scroll">
+      <div class="table-scroll hidden md:block">
         <table class="w-full">
           <thead>
             <tr class="border-b border-black/5">
@@ -197,31 +203,31 @@
                   checked={selectedIds.size === paginatedProducts.length && paginatedProducts.length > 0}
                   indeterminate={selectedIds.size > 0 && selectedIds.size < paginatedProducts.length}
                   onchange={toggleSelectAll}
-                  class="rounded border-black/20 text-[#F5D547] focus:ring-[#F5D547]"
+                  class="rounded border-black/20 text-accent-strong focus:ring-accent"
                 />
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Immagine
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Nome
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 SKU
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Categoria
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Prezzo Listino
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Prezzo HORECA
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Prezzo E-commerce
               </th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase tracking-wider">
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted">
                 Stato
               </th>
             </tr>
@@ -230,8 +236,8 @@
             {#each paginatedProducts as p (p.id)}
               <tr
                 class="transition-colors cursor-pointer {selectedIds.has(p.id)
-                  ? 'bg-[#FFF3CD]'
-                  : 'hover:bg-[#FFFDE7]'}"
+                  ? 'bg-accent-soft'
+                  : 'hover:bg-wash'}"
                 onclick={() => goto(`/prodotti/${p.id}`)}
                 onkeydown={(e) => e.key === 'Enter' && goto(`/prodotti/${p.id}`)}
                 role="button"
@@ -243,7 +249,7 @@
                     checked={selectedIds.has(p.id)}
                     onchange={() => toggleSelect(p.id)}
                     onclick={(e) => e.stopPropagation()}
-                    class="rounded border-black/20 text-[#F5D547] focus:ring-[#F5D547]"
+                    class="rounded border-black/20 text-accent-strong focus:ring-accent"
                   />
                 </td>
                 <td class="px-4 py-3">
@@ -255,16 +261,16 @@
                     />
                   {:else}
                     <div
-                      class="h-12 w-12 rounded-xl bg-[#E5E7EB] flex items-center justify-center"
+                      class="h-12 w-12 rounded-xl bg-line flex items-center justify-center"
                     >
-                      <ImageOff class="h-5 w-5 text-[#9CA3AF]" />
+                      <ImageOff class="h-5 w-5 text-subtle" />
                     </div>
                   {/if}
                 </td>
-                <td class="px-4 py-3 text-sm font-medium text-[#1A1A1A]">
+                <td class="px-4 py-3 text-sm font-medium text-ink">
                   {p.nome}
                 </td>
-                <td class="px-4 py-3 text-sm text-[#6B7280]">{p.sku}</td>
+                <td class="px-4 py-3 text-sm text-muted">{p.sku}</td>
                 <td class="px-4 py-3">
                   <span
                     class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {CATEGORY_BADGE_COLORS[
@@ -274,13 +280,13 @@
                     {CATEGORY_LABELS[p.categoria as ProductCategory] ?? p.categoria}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-sm text-[#1A1A1A]">
+                <td class="px-4 py-3 text-sm text-ink">
                   {formatEuro(p.prezzo_listino)}
                 </td>
-                <td class="px-4 py-3 text-sm text-[#1A1A1A]">
+                <td class="px-4 py-3 text-sm text-ink">
                   {formatEuro(p.prezzo_horeca)}
                 </td>
-                <td class="px-4 py-3 text-sm text-[#1A1A1A]">
+                <td class="px-4 py-3 text-sm text-ink">
                   {formatEuro(p.prezzo_ecommerce)}
                 </td>
                 <td class="px-4 py-3">
@@ -298,86 +304,53 @@
         </table>
       </div>
 
-      <!-- Mobile card list -->
-      <div class="hidden divide-y divide-black/5">
+      <!-- Telefono: una scheda per prodotto -->
+      <ul class="space-y-2.5 md:hidden">
         {#each paginatedProducts as p (p.id)}
-          <div
-            role="button"
-            tabindex="0"
-            class="p-4 hover:bg-[#FFFDE7] {selectedIds.has(p.id)
-              ? 'bg-[#FFF3CD]'
-              : ''} cursor-pointer"
-            onclick={() => goto(`/prodotti/${p.id}`)}
-            onkeydown={(e) => e.key === 'Enter' && goto(`/prodotti/${p.id}`)}
-          >
-            <div class="flex gap-3">
+          <li>
+            <a href="/prodotti/{p.id}" class="press card flex items-center gap-3 p-3">
               {#if getImageUrl(p)}
-                <img
-                  src={getImageUrl(p)}
-                  alt=""
-                  class="h-12 w-12 rounded-xl object-cover flex-shrink-0"
-                />
+                <img src={getImageUrl(p)} alt="" class="h-14 w-14 shrink-0 rounded-[18px] object-cover" />
               {:else}
-                <div
-                  class="h-12 w-12 rounded-xl bg-[#E5E7EB] flex items-center justify-center flex-shrink-0"
-                >
-                  <ImageOff class="h-5 w-5 text-[#9CA3AF]" />
-                </div>
+                <span class="icon-circle !h-14 !w-14 !rounded-[18px]"><ImageOff class="h-5 w-5 text-subtle" /></span>
               {/if}
-              <div class="flex-1 min-w-0">
-                <p class="font-medium text-[#1A1A1A] truncate">{p.nome}</p>
-                <p class="text-xs text-[#6B7280]">{p.sku}</p>
-                <div class="flex flex-wrap gap-2 mt-1">
-                  <span
-                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {CATEGORY_BADGE_COLORS[
-                      p.categoria as ProductCategory
-                    ] ?? 'bg-gray-100 text-gray-800'}"
-                  >
-                    {CATEGORY_LABELS[p.categoria as ProductCategory] ?? p.categoria}
-                  </span>
-                  <span
-                    class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {p.attivo
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-gray-100 text-gray-600'}"
-                  >
-                    {p.attivo ? 'Attivo' : 'Disattivo'}
-                  </span>
-                </div>
-                <p class="text-sm text-[#1A1A1A] mt-1">
-                  {formatEuro(p.prezzo_listino)} listino
-                </p>
-              </div>
-            </div>
-          </div>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium">{p.nome}</span>
+                <span class="mt-0.5 block truncate text-xs text-subtle">{CATEGORY_LABELS[p.categoria as ProductCategory] ?? p.categoria}{p.attivo ? '' : ', non in vendita'}</span>
+                <span class="mt-1 block truncate text-xs text-muted">Bar {formatEuro(p.prezzo_horeca)}, online {formatEuro(p.prezzo_ecommerce)}</span>
+              </span>
+              <ChevronRight class="h-4 w-4 shrink-0 text-subtle" />
+            </a>
+          </li>
         {/each}
-      </div>
+      </ul>
 
       {#if filteredProducts.length === 0}
         <div class="py-16 text-center">
-          <p class="text-sm text-[#6B7280]">Nessun prodotto trovato</p>
+          <p class="text-sm text-muted">Nessun prodotto trovato</p>
         </div>
       {:else}
         <div
           class="flex items-center justify-between px-4 py-3 border-t border-black/5"
         >
-          <p class="text-sm text-[#6B7280]">
+          <p class="text-sm text-muted">
             {filteredProducts.length} prodotti
           </p>
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="rounded-2xl p-2 text-[#6B7280] hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="round-btn !h-11 !w-11 text-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               disabled={page <= 1}
               onclick={() => (page = Math.max(1, page - 1))}
             >
               <ChevronLeft class="h-5 w-5" />
             </button>
-            <span class="text-sm text-[#1A1A1A]">
+            <span class="text-sm text-ink">
               Pagina {page} di {totalPages}
             </span>
             <button
               type="button"
-              class="rounded-2xl p-2 text-[#6B7280] hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="round-btn !h-11 !w-11 text-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               disabled={page >= totalPages}
               onclick={() => (page = Math.min(totalPages, page + 1))}
             >

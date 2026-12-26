@@ -1,454 +1,389 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { goto } from '$app/navigation';
-  import type { ChartConfiguration } from 'chart.js';
-  import { Receipt, ShoppingCart, PackageCheck, AlertTriangle, Users, Wallet, Boxes, Plus, ArrowRight, FileWarning, ClipboardList } from 'lucide-svelte';
+  import { ShoppingBag, Truck, Wallet, ClipboardList, Package, BadgeEuro, ArrowUpRight, TriangleAlert, Rocket, CircleCheck, BarChart3 } from 'lucide-svelte';
   import { pb } from '$lib/pocketbase';
   import { currentRole, currentUser } from '$lib/stores/auth';
-  import { formatEuro, dayOf, ymdLocal } from '$lib/utils/format';
-  import { isSottoScortaGiacenza } from '$lib/constants/inventory';
-  import { STATO_LABELS, STATO_BADGE_COLORS, PAGAMENTO_LABELS, PAGAMENTO_BADGE_COLORS, pagamentoOf, type OrderStato } from '$lib/types/order';
-  import { isFatturaContabile, isNonFatturato, sumTotale } from '$lib/utils/revenue';
-  import PageHeader from '$lib/components/layout/PageHeader.svelte';
+  import { formatEuro, formatData, dayOf, ymdLocal } from '$lib/utils/format';
+  import { SOGLIA_SOTTO_SCORTA, isSottoScortaGiacenza } from '$lib/constants/inventory';
+  import { getQtyReservedByDraftOrders } from '$lib/utils/inventoryDraftReservations';
+  import { STATO_LABELS, pagamentoOf, type OrderStato } from '$lib/types/order';
+  import { isVenditaAttiva, sumTotale } from '$lib/utils/revenue';
   import KpiCard from '$lib/components/layout/KpiCard.svelte';
-  import Card from '$lib/components/ui/Card.svelte';
-  import Button from '$lib/components/ui/Button.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
-  import BarChart from '$lib/components/charts/BarChart.svelte';
-  import LineChart from '$lib/components/charts/LineChart.svelte';
-  import DonutChart from '$lib/components/charts/DonutChart.svelte';
 
   type Row = Record<string, any>;
 
   let loading = true;
   let loadError = '';
-
-  // dati grezzi
   let orders: Row[] = [];
-  let invoices: Row[] = [];
   let inventory: Row[] = [];
-  let movements: Row[] = [];
   let commissions: Row[] = [];
-  let prodottiAttivi = 0;
-  let clientiTotali = 0;
+  let riserve = new Map<string, number>();
+  let selected = 11;
 
   const now = new Date();
-  const Y = now.getFullYear();
-  const M0 = now.getMonth();
   const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  const inMonth = (day: string | null, d: Date) => !!day && day.startsWith(monthKey(d));
-  const thisMonth = new Date(Y, M0, 1);
-  const prevMonth = new Date(Y, M0 - 1, 1);
-  const sinceIso = ymdLocal(new Date(Y, M0 - 5, 1)); // 6 mesi di storico
+  const months = Array.from({ length: 12 }, (_, i) => new Date(now.getFullYear(), now.getMonth() - (11 - i), 1));
+  const since = ymdLocal(months[0]);
 
   $: nome = ($currentUser?.nome as string | undefined) || '';
   $: isAdmin = $currentRole === 'admin';
   $: isAgente = $currentRole === 'agente';
   $: isMagazziniere = $currentRole === 'magazziniere';
 
-  // Le bozze sono proposte degli agenti non ancora confermate: non sono "ordinato".
-  $: activeOrders = orders.filter((o) => o.stato !== 'annullato' && o.stato !== 'bozza');
-  $: ordersThisMonth = activeOrders.filter((o) => inMonth(dayOf(o.data_ordine), thisMonth));
-  $: ordersThisMonthTotal = ordersThisMonth.reduce((s, o) => s + (Number(o.totale) || 0), 0);
-  $: daEvadere = orders.filter((o) => o.stato === 'confermato');
-  $: bozze = orders.filter((o) => o.stato === 'bozza');
-
-  $: fattureReali = invoices.filter((i) => isFatturaContabile(i));
-  $: fatturatoMese = sumTotale(fattureReali.filter((i) => inMonth(dayOf(i.data_emissione), thisMonth)));
-  $: fatturatoPrec = sumTotale(fattureReali.filter((i) => inMonth(dayOf(i.data_emissione), prevMonth)));
-  $: nonFatturatoMese = sumTotale(orders.filter((o) => isNonFatturato(o) && inMonth(dayOf(o.data_ordine), thisMonth)));
-  $: trendPct = fatturatoPrec > 0 ? Math.round(((fatturatoMese - fatturatoPrec) / fatturatoPrec) * 1000) / 10 : null;
-  $: trend =
-    trendPct === null
-      ? { t: 'flat' as const, label: 'Nessun dato mese scorso' }
-      : trendPct > 0
-        ? { t: 'up' as const, label: `+${trendPct}% vs mese scorso` }
-        : trendPct < 0
-          ? { t: 'down' as const, label: `${trendPct}% vs mese scorso` }
-          : { t: 'flat' as const, label: 'In linea col mese scorso' };
-
-  $: fattureScadute = fattureReali.filter((i) => i.stato !== 'pagata' && dayOf(i.data_scadenza) && dayOf(i.data_scadenza)! < ymdLocal(now));
-  $: daIncassare = sumTotale(fattureReali.filter((i) => i.stato !== 'pagata'));
-
-  $: sottoScorta = inventory.filter((i) => isSottoScortaGiacenza(i.giacenza));
-  $: unitaTotali = inventory.reduce((s, i) => s + (Number(i.giacenza) || 0), 0);
-  $: movimentiOggi = movements.filter((m) => dayOf(m.data_movimento) === ymdLocal(now)).length;
-  $: provvigioniMaturate = commissions
-    .filter((c) => c.stato === 'maturata')
-    .reduce((s, c) => s + (Number(c.importo) || 0), 0);
-
-  $: ultimiOrdini = [...orders]
-    .sort((a, b) => (dayOf(b.data_ordine) ?? '').localeCompare(dayOf(a.data_ordine) ?? '') || String(b.created).localeCompare(String(a.created)))
-    .slice(0, 6);
-
-  // ---- grafici ----
-  const baseScales = {
-    x: { grid: { display: false }, border: { display: false } },
-    y: { grid: { color: 'rgba(0,0,0,0.05)' }, border: { display: false }, beginAtZero: true, suggestedMax: 10 }
-  };
-
-  $: dayLabels = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return d;
+  // Venduto = ordini confermati, spediti o consegnati. Le bozze sono ancora proposte.
+  $: vendite = orders.filter((o) => isVenditaAttiva(o));
+  $: perMese = months.map((m) => {
+    const rows = vendite.filter((o) => dayOf(o.data_ordine)?.startsWith(monthKey(m)));
+    const senza = sumTotale(rows.filter((o) => o.con_fattura === false));
+    const totale = sumTotale(rows);
+    return {
+      breve: m.toLocaleDateString('it-IT', { month: 'short' }).replace('.', ''),
+      lungo: m.toLocaleDateString('it-IT', { month: 'long' }),
+      totale,
+      fattura: totale - senza,
+      senza,
+      ordini: rows.length
+    };
   });
+  $: maxMese = Math.max(1, ...perMese.map((m) => m.totale));
+  $: mese = perMese[selected];
+  $: corrente = perMese[11];
+  $: precedente = perMese[10];
+  $: variazione = precedente?.totale ? Math.round(((corrente.totale - precedente.totale) / precedente.totale) * 100) : null;
+  $: trend = variazione === null ? null : variazione >= 0 ? ('up' as const) : ('down' as const);
 
-  $: barConfig = {
-    data: {
-      labels: dayLabels.map((d) => d.toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' })),
-      datasets: [
-        {
-          label: isAdmin ? 'Fatturato' : 'Ordini',
-          data: dayLabels.map((d) => {
-            const key = ymdLocal(d);
-            const src = isAdmin ? fattureReali : activeOrders;
-            return round2(
-              src
-                .filter((r) => dayOf(isAdmin ? r.data_emissione : r.data_ordine) === key)
-                .reduce((s, r) => s + (Number(r.totale) || 0), 0)
-            );
-          }),
-          backgroundColor: '#F5D547',
-          hoverBackgroundColor: '#1A1A1A',
-          borderRadius: 10,
-          borderSkipped: false,
-          maxBarThickness: 36
-        }
-      ]
-    },
-    options: { plugins: { legend: { display: false } }, scales: baseScales }
-  } as Omit<ChartConfiguration<'bar'>, 'type'>;
+  $: bozze = orders.filter((o) => o.stato === 'bozza');
+  $: daSpedire = orders.filter((o) => o.stato === 'confermato');
+  $: inViaggio = orders.filter((o) => o.stato === 'spedito');
+  $: nonPagati = vendite.filter((o) => pagamentoOf(o.stato_pagamento) !== 'pagato');
+  $: provvigioni = commissions.reduce((s, c) => s + (Number(c.importo) || 0), 0);
 
-  $: months6 = Array.from({ length: 6 }, (_, i) => new Date(Y, M0 - (5 - i), 1));
-  $: lineConfig = {
-    data: {
-      labels: months6.map((d) => d.toLocaleDateString('it-IT', { month: 'short' })),
-      datasets: [
-        {
-          label: isAdmin ? 'Fatturato' : 'Ordini',
-          data: months6.map((m) => {
-            const src = isAdmin ? fattureReali : activeOrders;
-            return round2(
-              src
-                .filter((r) => inMonth(dayOf(isAdmin ? r.data_emissione : r.data_ordine), m))
-                .reduce((s, r) => s + (Number(r.totale) || 0), 0)
-            );
-          }),
-          borderColor: '#1A1A1A',
-          backgroundColor: 'rgba(245,213,71,0.25)',
-          tension: 0.4,
-          fill: true,
-          borderWidth: 2.5,
-          pointRadius: 4,
-          pointBackgroundColor: '#F5D547',
-          pointBorderColor: '#1A1A1A',
-          pointBorderWidth: 2
-        }
-      ]
-    },
-    options: { plugins: { legend: { display: false } }, scales: baseScales }
-  } as Omit<ChartConfiguration<'line'>, 'type'>;
+  // Ultime 8 settimane: quanti ordini sono entrati.
+  $: perSettimana = Array.from({ length: 8 }, (_, i) => {
+    const fine = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (7 - i) * 7);
+    const inizio = new Date(fine.getFullYear(), fine.getMonth(), fine.getDate() - 6);
+    const a = ymdLocal(inizio);
+    const b = ymdLocal(fine);
+    return orders.filter((o) => (dayOf(o.data_ordine) ?? '') >= a && (dayOf(o.data_ordine) ?? '') <= b).length;
+  });
+  $: ultimiMesi = perMese.slice(-6).map((m) => m.totale);
 
-  $: canaleCount = (() => {
-    const c = { horeca: 0, ecommerce: 0, diretto: 0 };
-    for (const o of ordersThisMonth) {
-      const k = (o.canale in c ? o.canale : 'horeca') as keyof typeof c;
-      c[k] += 1;
-    }
-    return c;
-  })();
-  $: statoCount = (() => {
-    const c: Record<string, number> = {};
-    for (const o of orders) c[o.stato] = (c[o.stato] ?? 0) + 1;
-    return c;
-  })();
+  const byRecent = (a: Row, b: Row) =>
+    (dayOf(b.data_ordine) ?? '').localeCompare(dayOf(a.data_ordine) ?? '') || String(b.created).localeCompare(String(a.created));
+  $: ultimi = [...orders].sort(byRecent).slice(0, 5);
+  $: coda = [...daSpedire].sort(byRecent).slice(0, 3);
 
-  $: donutValues = isAgente
-    ? (['bozza', 'confermato', 'spedito', 'consegnato'] as const).map((s) =>
-        s === 'consegnato' ? (statoCount.consegnato ?? 0) + (statoCount.completato ?? 0) : (statoCount[s] ?? 0)
-      )
-    : [canaleCount.horeca, canaleCount.ecommerce, canaleCount.diretto];
-  $: donutLabels = isAgente ? ['Bozza', 'Confermato', 'Spedito', 'Consegnato'] : ['HORECA', 'E-commerce', 'Diretto'];
-  $: donutEmpty = donutValues.reduce((a, b) => a + b, 0) === 0;
-  $: donutConfig = {
-    data: {
-      labels: donutEmpty ? ['Nessun dato'] : donutLabels,
-      datasets: [
-        {
-          data: donutEmpty ? [1] : donutValues,
-          backgroundColor: donutEmpty ? ['#E5E7EB'] : ['#F5D547', '#1A1A1A', '#FF9F43', '#3B6CFF', '#7BE0B3'],
-          borderWidth: 0,
-          hoverOffset: 6
-        }
-      ]
-    },
-    options: { plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, padding: 14 } } }, cutout: '72%' }
-  } as Omit<ChartConfiguration<'doughnut'>, 'type'>;
+  $: scorte = [...inventory].filter((i) => i.expand?.prodotto).sort((a, b) => (Number(a.giacenza) || 0) - (Number(b.giacenza) || 0));
+  $: pezzi = scorte.reduce((s, i) => s + (Number(i.giacenza) || 0), 0);
+  $: impegnate = [...riserve.values()].reduce((s, v) => s + v, 0);
+  $: sotto = scorte.filter((s) => isSottoScortaGiacenza(s.giacenza));
+  const TICKS = 44;
+  $: tickImpegnati = pezzi ? Math.min(TICKS, impegnate ? Math.max(1, Math.round((impegnate / pezzi) * TICKS)) : 0) : 0;
 
-  $: barEmpty = (barConfig.data.datasets[0].data as number[]).every((v) => !v);
-  $: lineEmpty = (lineConfig.data.datasets[0].data as number[]).every((v) => !v);
-
-  function round2(n: number) {
-    return Math.round(n * 100) / 100;
-  }
+  // La prima cosa da fare, in ordine di urgenza.
+  $: avviso = isMagazziniere
+    ? daSpedire.length
+      ? { titolo: `${daSpedire.length} ${daSpedire.length === 1 ? 'ordine da spedire' : 'ordini da spedire'}`, testo: 'La merce è già scalata dal magazzino: va solo preparata.', azione: 'Vedi le scorte', href: '/magazzino' }
+      : null
+    : isAdmin && bozze.length
+      ? { titolo: `${bozze.length} ${bozze.length === 1 ? 'ordine aspetta conferma' : 'ordini aspettano conferma'}`, testo: 'Finché restano in bozza il magazzino non viene scalato.', azione: 'Controlla', href: '/ordini?stato=bozza' }
+      : isAdmin && daSpedire.length
+        ? { titolo: `${daSpedire.length} ${daSpedire.length === 1 ? 'ordine da spedire' : 'ordini da spedire'}`, testo: 'Quando parte il pacco, segnalo come spedito.', azione: 'Apri gli ordini', href: '/ordini?stato=confermato' }
+        : isAgente
+          ? { titolo: 'Nuovo ordine in un minuto', testo: 'Scegli il cliente, tocca le bottiglie e invia. Lo conferma l’ufficio.', azione: 'Comincia', href: '/ordini/nuovo' }
+          : null;
 
   const safe = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
     p.catch((e) => {
-      loadError = 'Alcuni dati non sono stati caricati. Riprova più tardi.';
-      console.warn('[dashboard]', e);
+      loadError = 'Alcuni dati non sono stati caricati. Ricarica la pagina.';
+      console.warn('[home]', e);
       return fallback;
     });
 
   onMount(async () => {
     const uid = pb.authStore.model?.id;
+    const aperti = `data_ordine >= "${since}" || stato = "bozza" || stato = "confermato" || stato = "spedito" || stato_pagamento != "pagato"`;
     try {
-      if (isAdmin) {
-        const [ord, inv, prod, cli, invt, com] = await Promise.all([
-          safe(pb.collection('orders').getFullList({ filter: `data_ordine >= "${sinceIso}"`, expand: 'cliente', sort: '-data_ordine' }), []),
-          safe(pb.collection('invoices').getFullList({ filter: `data_emissione >= "${sinceIso}" || stato != "pagata"` }), []),
-          safe(pb.collection('products').getList(1, 1, { filter: 'attivo = true' }), { totalItems: 0 } as any),
-          safe(pb.collection('clients').getList(1, 1), { totalItems: 0 } as any),
-          safe(pb.collection('inventory').getFullList({ expand: 'prodotto' }), []),
-          safe(pb.collection('agent_commissions').getFullList({ filter: 'stato = "maturata"' }), [])
-        ]);
-        orders = ord;
-        invoices = inv;
-        prodottiAttivi = prod.totalItems;
-        clientiTotali = cli.totalItems;
-        inventory = invt;
-        commissions = com;
-      } else if (isAgente) {
-        const [ord, cli, com] = await Promise.all([
-          safe(pb.collection('orders').getFullList({ filter: `agente = "${uid}" && data_ordine >= "${sinceIso}"`, expand: 'cliente', sort: '-data_ordine' }), []),
-          safe(pb.collection('clients').getList(1, 1), { totalItems: 0 } as any),
-          safe(pb.collection('agent_commissions').getFullList({ filter: `agente = "${uid}"` }), [])
-        ]);
-        orders = ord;
-        clientiTotali = cli.totalItems;
-        commissions = com;
-      } else if (isMagazziniere) {
-        const [invt, mov] = await Promise.all([
-          safe(pb.collection('inventory').getFullList({ expand: 'prodotto' }), []),
-          safe(pb.collection('inventory_movements').getList(1, 40, { sort: '-data_movimento', expand: 'prodotto' }), { items: [] } as any)
-        ]);
-        inventory = invt;
-        movements = mov.items;
-      }
+      const [ord, inv, com, ris] = await Promise.all([
+        safe(pb.collection('orders').getFullList({ filter: isAgente ? `agente = "${uid}" && (${aperti})` : aperti, expand: 'cliente' }), []),
+        isAgente ? Promise.resolve([]) : safe(pb.collection('inventory').getFullList({ expand: 'prodotto' }), []),
+        isMagazziniere ? Promise.resolve([]) : safe(pb.collection('agent_commissions').getFullList({ filter: isAgente ? `agente = "${uid}" && stato = "maturata"` : 'stato = "maturata"' }), []),
+        isAgente ? Promise.resolve(new Map<string, number>()) : getQtyReservedByDraftOrders(pb).catch(() => new Map<string, number>())
+      ]);
+      orders = ord;
+      inventory = inv;
+      commissions = com;
+      riserve = ris;
     } finally {
       loading = false;
     }
   });
 
-  const dateLong = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
-  const greeting = now.getHours() < 12 ? 'Buongiorno' : now.getHours() < 18 ? 'Buon pomeriggio' : 'Buonasera';
+  const iniziali = (o: Row) => (o.expand?.cliente?.ragione_sociale ?? '?').slice(0, 2).toUpperCase();
+  const nomeCliente = (o: Row) => o.expand?.cliente?.ragione_sociale ?? 'Cliente';
+  const PUNTO: Record<string, string> = { bozza: 'bg-amber', confermato: 'bg-coral', spedito: 'bg-petrol', consegnato: 'bg-emerald-600', annullato: 'bg-line-strong' };
+  const oggi = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
 </script>
 
-<svelte:head><title>Dashboard · SpiritoAlchemico ERP</title></svelte:head>
-
-<PageHeader titolo="{greeting}{nome ? `, ${nome}` : ''}" sottotitolo={dateLong.charAt(0).toUpperCase() + dateLong.slice(1)}>
-  {#if isAdmin || isAgente}
-    <Button variant="secondary" onclick={() => goto('/ordini/nuovo')}>
-      <Plus class="h-4 w-4" /> Nuovo ordine
-    </Button>
-  {/if}
-</PageHeader>
+<svelte:head><title>Home · Spirito Alchemico</title></svelte:head>
 
 {#if loading}
-  <Spinner label="Carico gli indicatori…" />
+  <Spinner label="Carico i numeri…" />
 {:else}
   {#if loadError}
-    <p class="mb-4 rounded-2xl bg-amber-50 border border-amber-100 px-4 py-3 text-sm text-amber-800">{loadError}</p>
+    <p class="card mb-3 px-4 py-3 text-sm text-accent-strong" role="alert">{loadError}</p>
   {/if}
 
-  <div class="space-y-8 fade-in">
-    <!-- KPI -->
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {#if isAdmin}
-        <KpiCard tone="yellow" label="Fatturato del mese" valore={formatEuro(fatturatoMese, 0)} trend={trend.t} trendLabel={trend.label} icon={Receipt} />
-        <KpiCard label="Non fatturato" valore={formatEuro(nonFatturatoMese, 0)} trend="flat" trendLabel="Senza fattura, questo mese" icon={ShoppingCart} />
-        <KpiCard tone="orange" label="Ordini da evadere" valore={String(daEvadere.length)} trend="flat" trendLabel={daEvadere.length ? 'Confermati, non spediti' : 'Nessuno in coda'} icon={PackageCheck} />
-        <KpiCard tone="dark" label="Prodotti sotto scorta" valore={String(sottoScorta.length)} trend="flat" trendLabel={sottoScorta.length ? 'Giacenza ≤ 6' : 'Magazzino ok'} icon={AlertTriangle} />
-      {:else if isAgente}
-        <KpiCard tone="yellow" label="Ordinato del mese" valore={formatEuro(ordersThisMonthTotal, 0)} trend="flat" trendLabel={`${ordersThisMonth.length} ordini · IVA incl.`} icon={ShoppingCart} />
-        <KpiCard label="Non fatturato" valore={formatEuro(nonFatturatoMese, 0)} trend="flat" trendLabel="Senza fattura, questo mese" icon={Receipt} />
-        <KpiCard label="Ordini in bozza" valore={String(bozze.length)} trend="flat" trendLabel={bozze.length ? 'Da completare' : 'Tutto confermato'} icon={ClipboardList} />
-        <KpiCard tone="orange" label="Provvigioni maturate" valore={formatEuro(provvigioniMaturate, 0)} trend="flat" trendLabel="Da liquidare" icon={Wallet} />
-        <KpiCard tone="dark" label="I miei clienti" valore={String(clientiTotali)} trend="flat" trendLabel="In portafoglio" icon={Users} />
+  <!-- ====================== Telefono e tablet ====================== -->
+  <div class="mx-auto max-w-2xl space-y-3 lg:hidden">
+    <h1 class="sr-only">Home</h1>
+
+    <section class="hero-mesh p-5">
+      <div class="flex items-start justify-between">
+        <span class="glass-dot"><svelte:component this={isMagazziniere ? Package : BadgeEuro} class="h-5 w-5" /></span>
+        <a href={isMagazziniere ? '/magazzino' : '/ordini'} class="press grid h-[52px] w-[52px] place-items-center rounded-full bg-white text-ink" aria-label={isMagazziniere ? 'Apri il magazzino' : 'Apri gli ordini'}>
+          <ArrowUpRight class="h-5 w-5" />
+        </a>
+      </div>
+      <p class="mt-6 text-[1.0625rem] font-medium first-letter:uppercase">
+        {isMagazziniere ? 'Bottiglie in magazzino' : `Venduto a ${corrente.lungo}`}
+      </p>
+      <div class="mt-1 flex items-end justify-between gap-3">
+        <p class="text-[3.25rem] font-light leading-none tracking-tight">
+          {#if isMagazziniere}{pezzi}{:else}{formatEuro(corrente.totale, 0).replace(/\s?€/, '')}<span class="ml-1 text-xl font-normal">€</span>{/if}
+        </p>
+        {#if !isMagazziniere}
+          <span class="mb-2 flex items-center" aria-hidden="true">
+            {#each perMese.slice(-5) as m, i}
+              {#if i}<span class="h-px w-2.5 bg-white/55"></span>{/if}
+              <span class="rounded-full {i === 4 ? 'bg-white' : 'bg-white/75'}" style="width:{7 + (m.totale / maxMese) * 19}px;height:{7 + (m.totale / maxMese) * 19}px"></span>
+            {/each}
+          </span>
+        {/if}
+      </div>
+      <p class="mt-2 text-xs text-white/80">
+        {#if isMagazziniere}{impegnate} già richieste da ordini in bozza{:else if variazione !== null}{variazione >= 0 ? '+' : ''}{variazione}% rispetto a {precedente.lungo}{:else}{corrente.ordini} {corrente.ordini === 1 ? 'ordine' : 'ordini'} questo mese{/if}
+      </p>
+    </section>
+
+    <section class="grid grid-cols-2 gap-3" aria-label="Numeri">
+      {#if isMagazziniere}
+        <KpiCard label="Da spedire" valore={String(daSpedire.length)} icon={Truck} micro="dots" data={[daSpedire.length]} />
+        <KpiCard label="In viaggio" valore={String(inViaggio.length)} icon={ShoppingBag} micro="bars" data={perSettimana} />
+        <KpiCard label="Da riordinare" valore={String(sotto.length)} icon={TriangleAlert} micro="arches" data={scorte.slice(0, 4).map((s) => Number(s.giacenza) || 0)} href="/magazzino" />
+        <KpiCard label="Prodotti" valore={String(scorte.length)} icon={Package} micro="dots" data={[scorte.length]} href="/magazzino" />
       {:else}
-        <KpiCard tone="yellow" label="Prodotti a magazzino" valore={String(inventory.length)} trend="flat" trendLabel={`${unitaTotali} unità totali`} icon={Boxes} />
-        <KpiCard tone="dark" label="Sotto scorta" valore={String(sottoScorta.length)} trend="flat" trendLabel={sottoScorta.length ? 'Giacenza ≤ 6' : 'Tutto ok'} icon={AlertTriangle} />
-        <KpiCard label="Movimenti di oggi" valore={String(movimentiOggi)} trend="flat" trendLabel="Carichi e scarichi" icon={PackageCheck} />
+        <KpiCard label={isAgente ? 'In attesa' : 'Da confermare'} valore={String(bozze.length)} icon={ClipboardList} micro="bars" data={perSettimana} href="/ordini?stato=bozza" />
+        <KpiCard label="Da spedire" valore={String(daSpedire.length)} icon={Truck} micro="dots" data={[daSpedire.length]} href="/ordini?stato=confermato" />
+        <KpiCard label="Da incassare" valore={formatEuro(sumTotale(nonPagati), 0).replace(/\s?€/, '')} unit="€" icon={BadgeEuro} micro="spark" data={ultimiMesi} href="/ordini" />
+        {#if isAgente}
+          <KpiCard label="Provvigioni" valore={formatEuro(provvigioni, 0).replace(/\s?€/, '')} unit="€" icon={Wallet} micro="bars" data={commissions.map((c) => Number(c.importo) || 0)} />
+        {:else}
+          <KpiCard label="Bottiglie" valore={String(pezzi)} icon={Package} micro="arches" data={scorte.map((s) => Number(s.giacenza) || 0)} href="/magazzino" />
+        {/if}
       {/if}
     </section>
 
-    {#if isAdmin || isAgente}
-      <section class="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2 min-w-0">
-          <div class="flex items-start justify-between gap-3 mb-4">
-            <div>
-              <h2 class="text-base font-semibold">{isAdmin ? 'Fatturato' : 'Ordinato'} ultimi 7 giorni</h2>
-              <p class="text-xs text-[#6B7280] mt-0.5">{isAdmin ? 'Fatture per data emissione' : 'Ordini non annullati per data'}</p>
-            </div>
-          </div>
-          <div class="relative h-56 sm:h-64">
-            <BarChart config={barConfig} />
-            {#if barEmpty}
-              <p class="absolute inset-0 flex items-center justify-center text-sm text-[#9CA3AF] pointer-events-none">Nessun dato negli ultimi 7 giorni</p>
-            {/if}
-          </div>
-        </Card>
+    {#if avviso}
+      <a href={avviso.href} class="press card flex items-center gap-3 p-3">
+        <span class="icon-circle !h-12 !w-12"><Rocket class="h-5 w-5" /></span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-medium leading-snug">{avviso.titolo}</span>
+          <span class="mt-0.5 block text-xs text-subtle">{avviso.testo}</span>
+        </span>
+        <span class="arrow-btn"><ArrowUpRight class="h-[18px] w-[18px]" /></span>
+      </a>
+    {/if}
 
-        <Card className="min-w-0">
-          <h2 class="text-base font-semibold">{isAgente ? 'I miei ordini per stato' : 'Ordini per canale'}</h2>
-          <p class="text-xs text-[#6B7280] mt-0.5 mb-4">{isAgente ? 'Ultimi 6 mesi' : 'Mese corrente, esclusi annullati'}</p>
-          <div class="relative h-56 sm:h-64"><DonutChart config={donutConfig} /></div>
-        </Card>
-      </section>
+    {#if !isAgente}
+      <a href="/magazzino" class="press card flex items-center gap-3 p-3">
+        <span class="icon-circle !h-12 !w-12"><svelte:component this={sotto.length ? TriangleAlert : CircleCheck} class="h-5 w-5" /></span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-medium">Scorte</span>
+          <span class="mt-0.5 block truncate text-xs text-subtle">
+            {#if sotto.length}{sotto.map((s) => `${s.expand.prodotto.nome}: ${s.giacenza ?? 0}`).join(', ')}{:else}Tutte sopra {SOGLIA_SOTTO_SCORTA} bottiglie{/if}
+          </span>
+        </span>
+        <span class="arrow-btn"><ArrowUpRight class="h-[18px] w-[18px]" /></span>
+      </a>
+    {/if}
 
-      <section class="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2 min-w-0">
-          <h2 class="text-base font-semibold">{isAdmin ? 'Fatturato' : 'Ordinato'} mensile</h2>
-          <p class="text-xs text-[#6B7280] mt-0.5 mb-4">Ultimi 6 mesi</p>
-          <div class="relative h-52 sm:h-60">
-            <LineChart config={lineConfig} />
-            {#if lineEmpty}
-              <p class="absolute inset-0 flex items-center justify-center text-sm text-[#9CA3AF] pointer-events-none">Nessun dato negli ultimi 6 mesi</p>
-            {/if}
-          </div>
-        </Card>
-
-        <Card className="min-w-0">
-          <h2 class="text-base font-semibold mb-3">{isAdmin ? 'Da tenere d\'occhio' : 'Promemoria'}</h2>
-          <ul class="space-y-2">
-            {#if isAdmin}
-              <li>
-                <a href="/fatture" class="flex items-center gap-3 rounded-2xl bg-[#F7F6F3] hover:bg-[#FFF3CD] transition-colors p-3">
-                  <span class="h-9 w-9 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center"><FileWarning class="h-4 w-4" /></span>
-                  <span class="flex-1 min-w-0">
-                    <span class="block text-sm font-semibold">{fattureScadute.length} fatture scadute</span>
-                    <span class="block text-xs text-[#6B7280]">{formatEuro(daIncassare, 0)} ancora da incassare</span>
-                  </span>
-                  <ArrowRight class="h-4 w-4 text-[#9CA3AF]" />
-                </a>
-              </li>
-              <li>
-                <a href="/magazzino" class="flex items-center gap-3 rounded-2xl bg-[#F7F6F3] hover:bg-[#FFF3CD] transition-colors p-3">
-                  <span class="h-9 w-9 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center"><AlertTriangle class="h-4 w-4" /></span>
-                  <span class="flex-1 min-w-0">
-                    <span class="block text-sm font-semibold">{sottoScorta.length} prodotti sotto scorta</span>
-                    <span class="block text-xs text-[#6B7280]">{prodottiAttivi} prodotti attivi in catalogo</span>
-                  </span>
-                  <ArrowRight class="h-4 w-4 text-[#9CA3AF]" />
-                </a>
-              </li>
-              <li>
-                <a href="/agenti" class="flex items-center gap-3 rounded-2xl bg-[#F7F6F3] hover:bg-[#FFF3CD] transition-colors p-3">
-                  <span class="h-9 w-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center"><Wallet class="h-4 w-4" /></span>
-                  <span class="flex-1 min-w-0">
-                    <span class="block text-sm font-semibold">{formatEuro(provvigioniMaturate, 0)} provvigioni da liquidare</span>
-                    <span class="block text-xs text-[#6B7280]">Con fattura all’incasso, senza fattura alla consegna</span>
-                  </span>
-                  <ArrowRight class="h-4 w-4 text-[#9CA3AF]" />
-                </a>
-              </li>
-              <li>
-                <a href="/clienti" class="flex items-center gap-3 rounded-2xl bg-[#F7F6F3] hover:bg-[#FFF3CD] transition-colors p-3">
-                  <span class="h-9 w-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center"><Users class="h-4 w-4" /></span>
-                  <span class="flex-1 min-w-0">
-                    <span class="block text-sm font-semibold">{clientiTotali} clienti in anagrafica</span>
-                    <span class="block text-xs text-[#6B7280]">Apri la rubrica</span>
-                  </span>
-                  <ArrowRight class="h-4 w-4 text-[#9CA3AF]" />
-                </a>
-              </li>
-            {:else}
-              <li class="rounded-2xl bg-[#F7F6F3] p-3 text-sm">
-                <strong>{bozze.length}</strong> {bozze.length === 1 ? 'ordine' : 'ordini'} in bozza da completare
-              </li>
-              <li class="rounded-2xl bg-[#F7F6F3] p-3 text-sm">
-                <strong>{daEvadere.length}</strong> {daEvadere.length === 1 ? 'ordine confermato' : 'ordini confermati'} in attesa di spedizione
-              </li>
-            {/if}
-          </ul>
-        </Card>
-      </section>
-
-      <Card className="!p-0 overflow-hidden">
-        <div class="flex items-center justify-between px-5 lg:px-6 pt-5 pb-3">
-          <h2 class="text-base font-semibold">Ultimi ordini</h2>
-          <a href="/ordini" class="text-sm font-medium text-[#6B7280] hover:text-[#1A1A1A] inline-flex items-center gap-1">Vedi tutti <ArrowRight class="h-4 w-4" /></a>
+    {#if !isMagazziniere}
+      <section class="card p-2" aria-label="Ultimi ordini">
+        <div class="flex items-center justify-between px-3 py-2">
+          <h2>Ultimi ordini</h2>
+          <a href="/ordini" class="text-xs font-medium text-muted">Vedi tutti</a>
         </div>
-        {#if ultimiOrdini.length === 0}
-          <p class="px-6 pb-8 pt-2 text-sm text-[#6B7280]">Non ci sono ancora ordini. Crea il primo con “Nuovo ordine”.</p>
-        {:else}
-          <ul class="divide-y divide-black/5 overflow-x-auto">
-            {#each ultimiOrdini as o (o.id)}
-              <li>
-                <a
-                  href="/ordini/{o.id}"
-                  class="flex flex-col gap-1 px-5 py-3.5 transition-colors hover:bg-[#FFFDE7] sm:grid sm:min-w-[44rem] sm:grid-cols-[10.5rem_minmax(12rem,1fr)_7.5rem_auto_6.5rem] sm:items-center sm:gap-x-4 lg:px-6"
-                >
-                  <span class="text-sm font-semibold">{o.numero_ordine ?? 'Ordine'}</span>
-                  <span class="text-sm text-[#1A1A1A]">{o.expand?.cliente?.ragione_sociale ?? '—'}</span>
-                  <span class="text-xs text-[#6B7280] sm:text-sm">{new Date(o.data_ordine).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
-                  <span class="flex flex-wrap gap-1.5">
-                    <span class="w-fit rounded-full px-2.5 py-0.5 text-xs font-medium {STATO_BADGE_COLORS[o.stato as OrderStato] ?? 'bg-gray-100 text-gray-700'}">
-                      {STATO_LABELS[o.stato as OrderStato] ?? o.stato}
-                    </span>
-                    <span class="w-fit rounded-full px-2.5 py-0.5 text-xs font-medium {PAGAMENTO_BADGE_COLORS[pagamentoOf(o.stato_pagamento)]}">
-                      {PAGAMENTO_LABELS[pagamentoOf(o.stato_pagamento)]}
-                    </span>
+        <ul>
+          {#each ultimi as o (o.id)}
+            <li>
+              <a href="/ordini/{o.id}" class="press flex items-center gap-3 rounded-[22px] p-2">
+                <span class="icon-circle text-xs font-medium">{iniziali(o)}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-medium">{nomeCliente(o)}</span>
+                  <span class="mt-0.5 flex items-center gap-1.5 text-xs text-subtle">
+                    <span class="h-1.5 w-1.5 rounded-full {PUNTO[o.stato]}"></span>{STATO_LABELS[o.stato as OrderStato]} · {formatData(o.data_ordine)}
                   </span>
-                  <span class="text-sm font-bold tabular-nums sm:text-right">{formatEuro(o.totale)}</span>
-                </a>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      </Card>
-    {:else}
-      <!-- Magazziniere -->
-      <section class="grid gap-6 lg:grid-cols-2">
-        <Card className="!p-0 overflow-hidden min-w-0">
-          <div class="flex items-center justify-between px-5 lg:px-6 pt-5 pb-3">
-            <h2 class="text-base font-semibold">Prodotti sotto scorta</h2>
-            <a href="/magazzino" class="text-sm font-medium text-[#6B7280] hover:text-[#1A1A1A] inline-flex items-center gap-1">Magazzino <ArrowRight class="h-4 w-4" /></a>
-          </div>
-          {#if sottoScorta.length === 0}
-            <p class="px-6 pb-8 pt-2 text-sm text-[#6B7280]">Nessun prodotto sotto scorta. 🎉</p>
+                </span>
+                <span class="shrink-0 text-sm font-medium">{formatEuro(o.totale)}</span>
+              </a>
+            </li>
           {:else}
-            <ul class="divide-y divide-black/5">
-              {#each sottoScorta.slice(0, 8) as i (i.id)}
-                <li class="flex items-center gap-3 px-5 lg:px-6 py-3">
-                  <span class="min-w-0 flex-1 text-sm font-medium truncate">{i.expand?.prodotto?.nome ?? '—'}</span>
-                  <span class="rounded-full bg-rose-100 text-rose-700 px-2.5 py-0.5 text-xs font-bold">{i.giacenza ?? 0} pz</span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </Card>
-
-        <Card className="!p-0 overflow-hidden min-w-0">
-          <div class="px-5 lg:px-6 pt-5 pb-3"><h2 class="text-base font-semibold">Ultimi movimenti</h2></div>
-          {#if movements.length === 0}
-            <p class="px-6 pb-8 pt-2 text-sm text-[#6B7280]">Nessun movimento registrato.</p>
-          {:else}
-            <ul class="divide-y divide-black/5">
-              {#each movements.slice(0, 8) as m (m.id)}
-                <li class="flex items-center gap-3 px-5 lg:px-6 py-3">
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-medium truncate">{m.expand?.prodotto?.nome ?? '—'}</span>
-                    <span class="block text-xs text-[#6B7280] capitalize">{m.tipo}{m.causale ? ` · ${m.causale}` : ''}</span>
-                  </span>
-                  <span class="text-sm font-bold tabular-nums {m.tipo === 'scarico' ? 'text-rose-600' : 'text-emerald-600'}">
-                    {m.tipo === 'scarico' ? '−' : '+'}{Math.abs(m.quantita)}
-                  </span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-        </Card>
+            <li class="px-3 pb-4 text-sm text-subtle">Ancora nessun ordine. Tocca «+» per il primo.</li>
+          {/each}
+        </ul>
       </section>
     {/if}
+  </div>
+
+  <!-- ====================== Computer ====================== -->
+  <div class="hidden lg:block">
+    <div class="mb-5 flex items-end justify-between gap-4">
+      <div>
+        <h1>Ciao{nome ? `, ${nome}` : ''}. {isMagazziniere ? 'Cosa spediamo oggi?' : 'Pronti a gestire gli ordini?'}</h1>
+        <p class="mt-1 text-sm text-subtle first-letter:uppercase">{oggi}</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div class="min-w-0 space-y-4">
+        <section class="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Numeri">
+          {#if isMagazziniere}
+            <KpiCard label="Da spedire" valore={String(daSpedire.length)} trendLabel="Confermati" icon={Truck} />
+            <KpiCard label="In viaggio" valore={String(inViaggio.length)} trendLabel="Spediti" icon={ShoppingBag} />
+            <KpiCard label="Bottiglie" valore={String(pezzi)} trendLabel="In magazzino" icon={Package} />
+            <KpiCard label="Da riordinare" valore={String(sotto.length)} trendLabel="{SOGLIA_SOTTO_SCORTA} pezzi o meno" icon={TriangleAlert} />
+          {:else}
+            <KpiCard label={isAgente ? 'In attesa' : 'Da confermare'} valore={String(bozze.length)} trendLabel="Ordini in bozza" icon={ClipboardList} href="/ordini?stato=bozza" />
+            <KpiCard label="Da spedire" valore={String(daSpedire.length)} trendLabel="{inViaggio.length} in viaggio" icon={Truck} href="/ordini?stato=confermato" />
+            <KpiCard label="Da incassare" valore={formatEuro(sumTotale(nonPagati), 0)} trendLabel="{nonPagati.length} {nonPagati.length === 1 ? 'ordine' : 'ordini'}" icon={BadgeEuro} href="/ordini" />
+            <KpiCard label="Provvigioni" valore={formatEuro(provvigioni, 0)} trendLabel={isAgente ? 'Maturate per te' : 'Maturate, da pagare'} icon={Wallet} />
+          {/if}
+        </section>
+
+        {#if !isMagazziniere}
+          <section class="card p-5" aria-label="Venduto">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <p class="text-[0.9375rem] text-muted">Venduto a {mese.lungo}</p>
+                <p class="mt-2 text-[2.75rem] font-normal leading-none tracking-tight">{formatEuro(mese.totale)}</p>
+                <p class="mt-2 text-xs {selected === 11 && trend === 'up' ? 'text-emerald-700' : 'text-subtle'}">
+                  {#if selected === 11 && variazione !== null}{variazione >= 0 ? '+' : ''}{variazione}% sul mese prima{:else}{mese.ordini} {mese.ordini === 1 ? 'ordine' : 'ordini'}{/if}
+                </p>
+              </div>
+              <div class="flex items-center gap-4 text-xs text-muted">
+                <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-coral"></span>Con fattura</span>
+                <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-line-strong"></span>Senza fattura</span>
+                {#if isAdmin}<a href="/analytics" class="pill !min-h-9 !px-4 !text-xs"><BarChart3 class="h-3.5 w-3.5" /> Tutti i numeri</a>{/if}
+              </div>
+            </div>
+            <div class="mt-6 flex h-56 gap-2 xl:gap-4">
+              {#each perMese as m, i}
+                {@const on = selected === i}
+                <button type="button" class="group relative flex h-full min-w-0 flex-1 flex-col items-center gap-2" onclick={() => (selected = i)} onmouseenter={() => (selected = i)} aria-pressed={on} aria-label="{m.lungo}: {formatEuro(m.totale)}">
+                  <span class="flex w-full max-w-9 flex-1 flex-col justify-end gap-[3px]">
+                    {#if m.totale}
+                      {#if m.senza}<span class="w-full rounded-lg bg-line-strong/70" style="height:{(m.senza / maxMese) * 100}%"></span>{/if}
+                      <span class="w-full rounded-lg {on ? 'bg-gradient-to-t from-coral to-[#ff7a45]' : 'bg-peach'}" style="height:{Math.max(4, (m.fattura / maxMese) * 100)}%"></span>
+                    {:else}
+                      <span class="h-4 w-full rounded-lg bg-wash shadow-[inset_0_0_0_1px_var(--hairline)]"></span>
+                    {/if}
+                  </span>
+                  <span class="text-xs {on ? 'font-medium text-ink' : 'text-subtle'}">{m.breve}</span>
+                </button>
+              {/each}
+            </div>
+          </section>
+        {/if}
+
+        {#if coda.length}
+          <section aria-label="Da spedire">
+            <h2 class="mb-2 flex items-center gap-2 px-1">Da spedire <span class="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-500 px-1 text-[0.6875rem] text-white">{daSpedire.length}</span></h2>
+            <div class="grid grid-cols-2 gap-3 xl:grid-cols-3">
+              {#each coda as o (o.id)}
+                <a href="/ordini/{o.id}" class="press card p-3">
+                  <span class="flex items-center gap-3">
+                    <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#2aa0d2] to-petrol text-sm font-medium text-white">{iniziali(o)}</span>
+                    <span class="min-w-0">
+                      <span class="block truncate font-medium">{nomeCliente(o)}</span>
+                      <span class="block truncate text-xs text-subtle">{o.expand?.cliente?.citta || o.numero_ordine}</span>
+                    </span>
+                  </span>
+                  <span class="mt-3 flex items-center justify-between gap-2 rounded-full bg-wash py-1.5 pl-4 pr-1.5">
+                    <span class="truncate text-xs text-muted">{formatData(o.data_ordine)} · <span class="text-ink">{formatEuro(o.totale)}</span></span>
+                    <span class="arrow-btn !h-8 !w-8 !bg-white !text-ink"><ArrowUpRight class="h-4 w-4" /></span>
+                  </span>
+                </a>
+              {/each}
+            </div>
+          </section>
+        {/if}
+      </div>
+
+      <div class="space-y-4">
+        <section class="card relative overflow-hidden p-5" aria-label="Da fare">
+          <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(90%_75%_at_95%_100%,rgba(255,140,110,0.42),transparent_70%),radial-gradient(60%_60%_at_60%_110%,rgba(255,190,150,0.45),transparent_70%)]"></div>
+          <div class="relative">
+            <span class="grid h-12 w-12 place-items-center rounded-full bg-gradient-to-br from-[#ff6a3d] to-[#e23a12] text-white shadow-[0_10px_18px_-8px_rgba(226,58,18,0.8)]">
+              <svelte:component this={avviso ? Rocket : CircleCheck} class="h-5 w-5" />
+            </span>
+            <p class="mt-4 text-[1.375rem] font-medium leading-tight tracking-tight text-balance">{avviso ? avviso.titolo : 'Tutto in pari'}</p>
+            <p class="mt-2 text-sm text-muted">{avviso ? avviso.testo : 'Nessun ordine aspetta qualcosa da te.'}</p>
+            <a href={avviso ? avviso.href : '/ordini/nuovo'} class="pill pill-dark mt-4">{avviso ? avviso.azione : 'Nuovo ordine'}</a>
+          </div>
+        </section>
+
+        {#if !isAgente}
+          <section class="card p-5" aria-label="Bottiglie disponibili">
+            <p class="text-[0.9375rem] text-muted">Bottiglie disponibili</p>
+            <p class="mt-2 text-[2.25rem] font-normal leading-none">{Math.max(0, pezzi - impegnate)}</p>
+            <div class="mt-4 flex h-9 gap-[3px]" aria-hidden="true">
+              {#each Array(TICKS) as _, t}
+                <span class="flex-1 rounded-full {!pezzi ? 'bg-line' : t >= TICKS - tickImpegnati ? 'bg-amber' : 'bg-coral'}"></span>
+              {/each}
+            </div>
+            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+              <span class="flex items-center gap-1.5"><span class="h-2.5 w-1 rounded-full bg-coral"></span>{Math.max(0, pezzi - impegnate)} libere</span>
+              <span class="flex items-center gap-1.5"><span class="h-2.5 w-1 rounded-full bg-amber"></span>{impegnate} in bozze</span>
+            </div>
+            <ul class="mt-4 divide-y divide-[var(--hairline)] text-sm">
+              {#each scorte as s (s.id)}
+                <li class="flex items-center justify-between gap-2 py-2">
+                  <span class="truncate">{s.expand.prodotto.nome}</span>
+                  <span class={isSottoScortaGiacenza(s.giacenza) ? 'text-accent-strong' : ''}>{s.giacenza ?? 0}{isSottoScortaGiacenza(s.giacenza) ? ' · da riordinare' : ''}</span>
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+
+        {#if !isMagazziniere}
+          <section class="card p-3" aria-label="Ultimi ordini">
+            <div class="flex items-center justify-between px-2 pb-1">
+              <h2>Ultimi ordini</h2>
+              <a href="/ordini" class="text-xs font-medium text-muted hover:text-ink">Vedi tutti</a>
+            </div>
+            <ul class="space-y-1.5">
+              {#each ultimi as o (o.id)}
+                <li>
+                  <a href="/ordini/{o.id}" class="press flex items-center gap-3 rounded-2xl bg-white p-2.5 shadow-[inset_0_0_0_1px_var(--hairline)]">
+                    <span class="icon-circle !h-9 !w-9 text-[0.6875rem]">{iniziali(o)}</span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-sm font-medium">{nomeCliente(o)}</span>
+                      <span class="block text-xs text-subtle">{formatData(o.data_ordine)}</span>
+                    </span>
+                    <span class="shrink-0 text-right">
+                      <span class="block text-sm font-medium">{formatEuro(o.totale)}</span>
+                      <span class="flex items-center justify-end gap-1 text-[0.6875rem] text-subtle"><span class="h-1.5 w-1.5 rounded-full {PUNTO[o.stato]}"></span>{STATO_LABELS[o.stato as OrderStato]}</span>
+                    </span>
+                  </a>
+                </li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
+      </div>
+    </div>
   </div>
 {/if}

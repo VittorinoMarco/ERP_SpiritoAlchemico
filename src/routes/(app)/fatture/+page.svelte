@@ -1,7 +1,7 @@
 <script lang="ts">
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
-  import { ymdLocal } from '$lib/utils/format';
+  import { ymdLocal, formatEuro } from '$lib/utils/format';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
   import { pb } from '$lib/pocketbase';
@@ -95,7 +95,7 @@
         {
           label: 'Importo scaduto (€)',
           data: agingData.values,
-          backgroundColor: ['#F5D547', '#F59E0B', '#EF4444', '#DC2626'],
+          backgroundColor: ['#f2542d', '#F59E0B', '#EF4444', '#DC2626'],
           borderRadius: 6
         }
       ]
@@ -104,7 +104,7 @@
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: '#E5E7EB' }, beginAtZero: true }
+        y: { grid: { color: '#e4e8f1' }, beginAtZero: true }
       }
     }
   };
@@ -149,9 +149,6 @@
     }
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   function displayStato(inv: Invoice): string {
     if (isScaduta(inv)) return 'Scaduta';
@@ -168,7 +165,7 @@
   <title>Fatture | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <PageHeader
     titolo="Fatture"
     sottotitolo="Per ora solo proforma. La fattura PDF si allega all’ordine. Il PDF non è un XML fiscale."
@@ -178,21 +175,21 @@
     <Spinner />
   {:else}
     <!-- Dashboard KPI -->
-    <section class="page-grid">
-      <div class="rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 lg:p-6">
-        <p class="text-xs font-medium uppercase tracking-wide text-[#6B7280]">Fatturato emesso</p>
-        <p class="mt-2 text-3xl lg:text-4xl font-bold text-[#F5D547]">{formatEuro(totaleEmesso)}</p>
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-3 [&>:last-child]:col-span-2 lg:[&>:last-child]:col-span-1">
+      <div class="card p-5 lg:p-6">
+        <p class="text-xs font-medium text-muted">Fatturato emesso</p>
+        <p class="mt-2 text-2xl lg:text-4xl font-normal text-ink">{formatEuro(totaleEmesso)}</p>
       </div>
-      <div class="rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 lg:p-6">
-        <p class="text-xs font-medium uppercase tracking-wide text-[#6B7280]">Totale Incassato</p>
-        <p class="mt-2 text-3xl lg:text-4xl font-bold text-green-600">{formatEuro(totaleIncassato)}</p>
+      <div class="card p-5 lg:p-6">
+        <p class="text-xs font-medium text-muted">Totale Incassato</p>
+        <p class="mt-2 text-2xl lg:text-4xl font-normal text-ink">{formatEuro(totaleIncassato)}</p>
       </div>
-      <div class="rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 lg:p-6 flex items-start justify-between gap-4">
+      <div class="card p-5 lg:p-6 flex items-start justify-between gap-4">
         <div>
-          <p class="text-xs font-medium uppercase tracking-wide text-[#6B7280]">Totale Scaduto</p>
-          <p class="mt-2 text-3xl lg:text-4xl font-bold text-rose-600">{formatEuro(totaleScaduto)}</p>
+          <p class="text-xs font-medium text-muted">Totale Scaduto</p>
+          <p class="mt-2 text-2xl lg:text-4xl font-normal text-ink">{formatEuro(totaleScaduto)}</p>
         </div>
-        <div class="h-11 w-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+        <div class="h-11 w-11 rounded-2xl bg-rose-100 text-accent-strong flex items-center justify-center">
           <AlertCircle class="h-5 w-5" />
         </div>
       </div>
@@ -200,7 +197,7 @@
 
     <!-- Aging Report -->
     <Card>
-      <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Aging Report (fatture non pagate)</h2>
+      <h2 class="text-sm font-medium text-ink mb-4">Aging Report (fatture non pagate)</h2>
       <div class="h-48">
         <BarChart config={agingChartConfig} />
       </div>
@@ -230,9 +227,9 @@
         {/each}
       </select>
       <div class="inline-flex items-center gap-2 rounded-2xl border border-black/5 bg-white/80 px-4 py-2.5 text-sm">
-        <Calendar class="h-4 w-4 text-[#9CA3AF]" />
+        <Calendar class="h-4 w-4 text-subtle" />
         <input type="date" bind:value={dateFrom} class="bg-transparent focus:outline-none" />
-        <span class="text-[#9CA3AF]">—</span>
+        <span class="text-subtle">—</span>
         <input type="date" bind:value={dateTo} class="bg-transparent focus:outline-none" />
       </div>
     </div>
@@ -243,28 +240,28 @@
         <table class="w-full">
           <thead>
             <tr class="border-b border-black/5">
-              <th class="pin px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">N. Fattura</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Data</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Cliente</th>
-              <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Stato</th>
-              <th class="px-4 py-3 text-right text-xs font-medium text-[#6B7280] uppercase">Totale</th>
+              <th class="pin px-4 py-3 text-left text-xs font-medium text-muted uppercase">N. Fattura</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted uppercase">Data</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted uppercase">Cliente</th>
+              <th class="px-4 py-3 text-left text-xs font-medium text-muted uppercase">Stato</th>
+              <th class="px-4 py-3 text-right text-xs font-medium text-muted uppercase">Totale</th>
             </tr>
           </thead>
           <tbody>
             {#each paginatedInvoices as inv (inv.id)}
               {@const scaduta = isScaduta(inv)}
               <tr
-                class="transition-colors cursor-pointer hover:bg-[#FFFDE7] {scaduta ? 'bg-[#FEE2E2]' : ''}"
+                class="transition-colors cursor-pointer hover:bg-wash {scaduta ? 'bg-[#FEE2E2]' : ''}"
                 onclick={() => goto(`/fatture/${inv.id}`)}
                 onkeydown={(e) => e.key === 'Enter' && goto(`/fatture/${inv.id}`)}
                 role="button"
                 tabindex="0"
               >
-                <td class="pin px-4 py-3 text-sm font-bold text-[#1A1A1A]">
+                <td class="pin px-4 py-3 text-sm font-medium text-ink">
                   {inv.numero_fattura ?? '—'}
                 </td>
-                <td class="px-4 py-3 text-sm text-[#6B7280]">{formatDate(inv.data_emissione)}</td>
-                <td class="px-4 py-3 text-sm text-[#1A1A1A]">
+                <td class="px-4 py-3 text-sm text-muted">{formatDate(inv.data_emissione)}</td>
+                <td class="px-4 py-3 text-sm text-ink">
                   {inv.expand?.cliente?.ragione_sociale ?? '—'}
                 </td>
                 <td class="px-4 py-3">
@@ -274,7 +271,7 @@
                     {displayStato(inv)}
                   </span>
                 </td>
-                <td class="px-4 py-3 text-sm font-bold text-[#1A1A1A] text-right">
+                <td class="px-4 py-3 text-sm font-medium text-ink text-right">
                   {formatEuro(inv.totale ?? 0)}
                 </td>
               </tr>
@@ -285,24 +282,24 @@
 
       {#if filteredInvoices.length === 0}
         <div class="py-16 text-center">
-          <p class="text-sm text-[#6B7280]">Nessuna fattura trovata</p>
+          <p class="text-sm text-muted">Nessuna fattura trovata</p>
         </div>
       {:else}
         <div class="flex items-center justify-between px-4 py-3 border-t border-black/5">
-          <p class="text-sm text-[#6B7280]">{filteredInvoices.length} fatture</p>
+          <p class="text-sm text-muted">{filteredInvoices.length} fatture</p>
           <div class="flex items-center gap-2">
             <button
               type="button"
-              class="rounded-2xl p-2 text-[#6B7280] hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="round-btn !h-11 !w-11 text-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               disabled={page <= 1}
               onclick={() => (page = Math.max(1, page - 1))}
             >
               <ChevronLeft class="h-5 w-5" />
             </button>
-            <span class="text-sm text-[#1A1A1A]">Pagina {page} di {totalPages}</span>
+            <span class="text-sm text-ink">Pagina {page} di {totalPages}</span>
             <button
               type="button"
-              class="rounded-2xl p-2 text-[#6B7280] hover:bg-black/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              class="round-btn !h-11 !w-11 text-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               disabled={page >= totalPages}
               onclick={() => (page = Math.min(totalPages, page + 1))}
             >

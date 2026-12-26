@@ -189,19 +189,19 @@
   <title>{record ? displayCrmName(record) : 'CRM'} · SpiritoAlchemico ERP</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
+<div class="space-y-5">
   <div class="flex items-center gap-3">
     <button
       type="button"
-      class="h-11 w-11 grid place-items-center rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
+      class="h-11 w-11 hidden place-items-center lg:grid rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
       onclick={() => goto('/crm')}
       aria-label="Torna al CRM"
     >
       <ArrowLeft class="h-5 w-5" />
     </button>
     <div class="min-w-0 flex-1">
-      <p class="text-xs text-[#6B7280]">CRM</p>
-      <h1 class="text-xl sm:text-3xl font-bold tracking-tight truncate">{record ? displayCrmName(record) : '…'}</h1>
+      <p class="text-xs text-muted">CRM</p>
+      <h1 class="text-xl sm:text-3xl font-normal tracking-tight truncate">{record ? displayCrmName(record) : '…'}</h1>
     </div>
     {#if record && !loading}
       <div class="flex items-center gap-2 shrink-0">
@@ -210,7 +210,7 @@
           <span class="hidden sm:inline">Modifica</span>
         </Button>
         {#if isAdmin}
-          <Button variant="ghost" size="sm" className="!text-rose-600 hover:!bg-rose-50" onclick={handleDelete} disabled={deleting}>
+          <Button variant="ghost" size="sm" className="!text-accent-strong hover:!bg-rose-50" onclick={handleDelete} disabled={deleting}>
             <Trash2 class="h-4 w-4" />
             <span class="hidden sm:inline">Elimina</span>
           </Button>
@@ -229,7 +229,7 @@
     </Card>
   {:else}
     {#if notice}
-      <div class="rounded-2xl bg-[#FFF3CD] px-4 py-3 text-sm text-[#1A1A1A] flex flex-wrap items-center justify-between gap-3">
+      <div class="rounded-2xl bg-accent-soft px-4 py-3 text-sm text-ink flex flex-wrap items-center justify-between gap-3">
         <span>{notice}</span>
         {#if record.cliente}
           <a href="/clienti/{record.cliente}" class="font-semibold underline">Apri cliente</a>
@@ -240,42 +240,42 @@
     <div class="page-grid">
       <Card className="lg:col-span-2">
         <div class="mb-4 flex items-start justify-between gap-3">
-          <h2 class="text-sm font-medium text-[#1A1A1A]">Dati anagrafici</h2>
+          <h2 class="text-sm font-medium text-ink">Dati anagrafici</h2>
           <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {TIPO_BADGE_COLORS[record.tipo] ?? 'bg-gray-100'}">
             {TIPO_LABELS[record.tipo] ?? record.tipo}
           </span>
         </div>
         <dl class="grid gap-x-6 gap-y-3 sm:grid-cols-2">
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Ragione sociale</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.ragione_sociale || '—'}</dd>
+            <dt class="text-sm text-muted">Ragione sociale</dt>
+            <dd class="text-sm font-medium text-ink">{record.ragione_sociale || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Nome</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.nome || '—'}</dd>
+            <dt class="text-sm text-muted">Nome</dt>
+            <dd class="text-sm font-medium text-ink">{record.nome || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Partita IVA</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.partita_iva || '—'}</dd>
+            <dt class="text-sm text-muted">Partita IVA</dt>
+            <dd class="text-sm font-medium text-ink">{record.partita_iva || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Codice fiscale</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.codice_fiscale || '—'}</dd>
+            <dt class="text-sm text-muted">Codice fiscale</dt>
+            <dd class="text-sm font-medium text-ink">{record.codice_fiscale || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Codice SDI</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.codice_sdi || '—'}</dd>
+            <dt class="text-sm text-muted">Codice SDI</dt>
+            <dd class="text-sm font-medium text-ink">{record.codice_sdi || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">PEC</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.pec || '—'}</dd>
+            <dt class="text-sm text-muted">PEC</dt>
+            <dd class="text-sm font-medium text-ink">{record.pec || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block sm:col-span-2">
-            <dt class="text-sm text-[#6B7280]">Indirizzo</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A] text-right sm:text-left">
+            <dt class="text-sm text-muted">Indirizzo</dt>
+            <dd class="text-sm font-medium text-ink text-right sm:text-left">
               {#if record.indirizzo || record.citta}
                 <span class="inline-flex items-center gap-1">
-                  <MapPin class="h-3.5 w-3.5 text-[#9CA3AF] flex-shrink-0" />
+                  <MapPin class="h-3.5 w-3.5 text-subtle flex-shrink-0" />
                   {[record.indirizzo, record.citta, record.cap, record.provincia].filter(Boolean).join(', ')}
                 </span>
               {:else}
@@ -284,34 +284,34 @@
             </dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Telefono</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.telefono || '—'}</dd>
+            <dt class="text-sm text-muted">Telefono</dt>
+            <dd class="text-sm font-medium text-ink">{record.telefono || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Email</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.email || '—'}</dd>
+            <dt class="text-sm text-muted">Email</dt>
+            <dd class="text-sm font-medium text-ink">{record.email || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Referente</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">{record.referente || '—'}</dd>
+            <dt class="text-sm text-muted">Referente</dt>
+            <dd class="text-sm font-medium text-ink">{record.referente || '—'}</dd>
           </div>
           <div class="flex justify-between sm:block">
-            <dt class="text-sm text-[#6B7280]">Fonte</dt>
-            <dd class="text-sm font-medium text-[#1A1A1A]">
+            <dt class="text-sm text-muted">Fonte</dt>
+            <dd class="text-sm font-medium text-ink">
               {fonteLabel(record.fonte)}{record.fonte_dettaglio ? ` — ${record.fonte_dettaglio}` : ''}
             </dd>
           </div>
           {#if isAdmin || record.expand?.agente}
             <div class="flex justify-between sm:block sm:col-span-2">
-              <dt class="text-sm text-[#6B7280]">Agente assegnato</dt>
-              <dd class="text-sm font-medium text-[#1A1A1A]">{agentName()}</dd>
+              <dt class="text-sm text-muted">Agente assegnato</dt>
+              <dd class="text-sm font-medium text-ink">{agentName()}</dd>
             </div>
           {/if}
         </dl>
       </Card>
 
       <Card>
-        <h2 class="text-sm font-medium text-[#1A1A1A] mb-3">Stato</h2>
+        <h2 class="text-sm font-medium text-ink mb-3">Stato</h2>
         <div class="flex flex-wrap gap-2" role="group" aria-label="Cambia stato">
           {#each STATI as stato}
             <button
@@ -325,21 +325,21 @@
             </button>
           {/each}
         </div>
-        <p class="mt-3 text-xs text-[#6B7280]">
+        <p class="mt-3 text-xs text-muted">
           <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {STATO_BADGE_COLORS[record.stato]}">
             {STATO_LABELS[record.stato]}
           </span>
         </p>
         {#if record.cliente}
-          <a href="/clienti/{record.cliente}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-[#F7F6F3] hover:bg-[#FFFDE7] transition-colors p-3">
+          <a href="/clienti/{record.cliente}" class="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-wash hover:bg-wash transition-colors p-3">
             <span>
               <span class="block text-sm font-semibold">Cliente collegato</span>
-              <span class="block text-xs text-[#6B7280]">{record.expand?.cliente?.ragione_sociale || 'Apri in anagrafica'}</span>
+              <span class="block text-xs text-muted">{record.expand?.cliente?.ragione_sociale || 'Apri in anagrafica'}</span>
             </span>
             <span class="text-sm font-medium">Apri</span>
           </a>
         {:else}
-          <p class="mt-4 text-sm text-[#6B7280]">
+          <p class="mt-4 text-sm text-muted">
             {clientTipoFor(record)
               ? 'Su Acquisito i dati aziendali vengono copiati in Clienti.'
               : 'Collega questa persona a un’organizzazione e acquisisci quella per creare il cliente.'}
@@ -348,22 +348,22 @@
       </Card>
 
       <Card className="lg:col-span-2">
-        <h2 class="text-sm font-medium text-[#1A1A1A] mb-3">
+        <h2 class="text-sm font-medium text-ink mb-3">
           {isOrgTipo(record.tipo) ? 'Persone collegate' : 'Organizzazioni'}
         </h2>
         {#if isOrgTipo(record.tipo)}
           {#if people.length === 0}
-            <p class="py-6 text-center text-sm text-[#6B7280]">
+            <p class="py-6 text-center text-sm text-muted">
               Nessuna persona collegata. Apri un sommelier, un agente o un contatto e associalo a questa organizzazione.
             </p>
           {:else}
             <ul class="divide-y divide-black/5 -mx-2">
               {#each people as person (person.id)}
                 <li>
-                  <a href="/crm/{person.id}" class="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 hover:bg-[#FFFDE7] transition-colors">
+                  <a href="/crm/{person.id}" class="flex items-center justify-between gap-3 rounded-2xl px-3 py-3 hover:bg-wash transition-colors">
                     <span class="min-w-0">
                       <span class="block text-sm font-medium truncate">{displayCrmName(person)}</span>
-                      <span class="block text-xs text-[#6B7280]">{person.email || person.telefono || '—'}</span>
+                      <span class="block text-xs text-muted">{person.email || person.telefono || '—'}</span>
                     </span>
                     <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium {TIPO_BADGE_COLORS[person.tipo] ?? 'bg-gray-100'}">
                       {TIPO_LABELS[person.tipo] ?? person.tipo}
@@ -374,12 +374,12 @@
             </ul>
           {/if}
         {:else if linkedOrgs.length === 0}
-          <p class="py-6 text-center text-sm text-[#6B7280]">Nessuna organizzazione collegata.</p>
+          <p class="py-6 text-center text-sm text-muted">Nessuna organizzazione collegata.</p>
         {:else}
           <ul class="divide-y divide-black/5 -mx-2">
             {#each linkedOrgs as org (org.id)}
               <li>
-                <a href="/crm/{org.id}" class="block rounded-2xl px-3 py-3 text-sm font-medium hover:bg-[#FFFDE7] transition-colors">
+                <a href="/crm/{org.id}" class="block rounded-2xl px-3 py-3 text-sm font-medium hover:bg-wash transition-colors">
                   {org.label}
                 </a>
               </li>
@@ -389,11 +389,11 @@
       </Card>
 
       <Card>
-        <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Note</h2>
+        <h2 class="text-sm font-medium text-ink mb-4">Note</h2>
         {#if record.note}
-          <div class="text-sm text-[#1A1A1A] whitespace-pre-line break-words">{record.note}</div>
+          <div class="text-sm text-ink whitespace-pre-line break-words">{record.note}</div>
         {:else}
-          <p class="text-sm text-[#6B7280]">Nessuna nota</p>
+          <p class="text-sm text-muted">Nessuna nota</p>
         {/if}
       </Card>
     </div>

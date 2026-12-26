@@ -114,12 +114,12 @@
           {#each ROLES as r}
             <label
               class="cursor-pointer rounded-2xl border p-3 transition-colors {ruolo === r.value
-                ? 'border-[#1A1A1A] bg-[#FFFDE7]'
-                : 'border-black/[0.07] bg-white hover:bg-[#FFFDE7]'}"
+                ? 'border-navy bg-wash'
+                : 'border-black/[0.07] bg-white hover:bg-wash'}"
             >
               <input type="radio" name="ruolo" value={r.value} bind:group={ruolo} class="sr-only" />
               <span class="block text-sm font-semibold">{r.label}</span>
-              <span class="block text-xs text-[#6B7280] mt-0.5">{r.hint}</span>
+              <span class="block text-xs text-muted mt-0.5">{r.hint}</span>
             </label>
           {/each}
         </div>
@@ -130,7 +130,7 @@
           <div class="space-y-1.5">
             <label for="pct" class="block text-sm font-medium">Provvigione % (sull’imponibile)</label>
             <input id="pct" type="number" min="0" max="100" step="0.5" class="field" bind:value={provvigione} />
-            <p class="text-xs text-[#6B7280]">Se è un subagente, è la sua quota tolta da quella del padre (piramide).</p>
+            <p class="text-xs text-muted">Se è un subagente, è la sua quota tolta da quella del padre (piramide).</p>
           </div>
           <div class="space-y-1.5">
             <label for="padre" class="block text-sm font-medium">Agente padre</label>
@@ -150,7 +150,7 @@
           <input id="password" type="text" class="field font-mono" bind:value={password} required minlength="8" autocomplete="new-password" />
           <button type="button" class="chip !rounded-2xl" onclick={generatePassword}>Genera</button>
         </div>
-        <p class="text-xs text-[#9CA3AF]">Minimo 8 caratteri.</p>
+        <p class="text-xs text-subtle">Minimo 8 caratteri.</p>
       </div>
 
       {#if error}
@@ -162,7 +162,7 @@
 
       <button
         type="submit"
-        class="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1A1A1A] px-6 text-sm font-semibold text-white hover:bg-black disabled:opacity-60"
+        class="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 rounded-2xl bg-navy px-6 text-sm font-semibold text-white hover:bg-black disabled:opacity-60"
         disabled={loading}
       >
         <UserPlus class="h-4 w-4" />

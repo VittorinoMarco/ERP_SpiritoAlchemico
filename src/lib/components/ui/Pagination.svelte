@@ -14,24 +14,24 @@
 
 {#if total > 0}
   <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t border-black/5">
-    <p class="text-xs sm:text-sm text-[#6B7280]">
-      <span class="hidden sm:inline">{from}–{to} di </span><strong class="text-[#1A1A1A]">{total}</strong> {label}
+    <p class="text-xs sm:text-sm text-muted">
+      <span class="hidden sm:inline">{from}–{to} di </span><strong class="text-ink">{total}</strong> {label}
     </p>
     {#if totalPages > 1}
       <div class="flex items-center gap-1.5">
         <button
           type="button"
-          class="h-10 w-10 inline-flex items-center justify-center rounded-full bg-white border border-black/[0.07] text-[#1A1A1A] disabled:opacity-40 hover:bg-[#FFFDE7] transition-colors"
+          class="h-10 w-10 inline-flex items-center justify-center rounded-full bg-white border border-black/[0.07] text-ink disabled:opacity-40 hover:bg-wash transition-colors"
           disabled={page <= 1}
           onclick={() => (page = Math.max(1, page - 1))}
           aria-label="Pagina precedente"
         >
           <ChevronLeft class="h-4 w-4" />
         </button>
-        <span class="text-sm tabular-nums px-2 text-[#1A1A1A]">{page} / {totalPages}</span>
+        <span class="text-sm tabular-nums px-2 text-ink">{page} / {totalPages}</span>
         <button
           type="button"
-          class="h-10 w-10 inline-flex items-center justify-center rounded-full bg-white border border-black/[0.07] text-[#1A1A1A] disabled:opacity-40 hover:bg-[#FFFDE7] transition-colors"
+          class="h-10 w-10 inline-flex items-center justify-center rounded-full bg-white border border-black/[0.07] text-ink disabled:opacity-40 hover:bg-wash transition-colors"
           disabled={page >= totalPages}
           onclick={() => (page = Math.min(totalPages, page + 1))}
           aria-label="Pagina successiva"

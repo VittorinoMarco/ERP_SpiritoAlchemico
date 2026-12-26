@@ -3,8 +3,8 @@
   export let className = '';
 
   const colors = {
-    default: 'bg-[#F3F4F6] text-[#374151]',
-    giallo: 'bg-[#F5D547]/90 text-[#1A1A1A]',
+    default: 'bg-wash text-muted',
+    giallo: 'bg-accent/90 text-white',
     verde: 'bg-emerald-100 text-emerald-800',
     rosso: 'bg-rose-100 text-rose-800',
     blu: 'bg-blue-100 text-blue-800',

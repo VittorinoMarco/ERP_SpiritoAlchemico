@@ -4,11 +4,14 @@
   import PageHeader from '$lib/components/layout/PageHeader.svelte';
   import { ymdLocal } from '$lib/utils/format';
   import { onMount } from 'svelte';
+  import { page } from '$app/stores';
+  import { goto } from '$app/navigation';
   import { pb } from '$lib/pocketbase';
   import Card from '$lib/components/ui/Card.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Modal from '$lib/components/ui/Modal.svelte';
   import KpiCard from '$lib/components/layout/KpiCard.svelte';
+  import { formatEuro } from '$lib/utils/format';
   import BarChart from '$lib/components/charts/BarChart.svelte';
   import {
     Plus,
@@ -61,6 +64,7 @@
   let lotti: Lotto[] = [];
   let movimentoNote = '';
   let movimentoSaving = false;
+  let movimentoErrore = '';
   let filterProdotto = '';
   let filterUbicazione = '';
   let soloSottoScorta = false;
@@ -155,7 +159,7 @@
         {
           label: 'Movimenti',
           data: reportMovimentiData.values,
-          backgroundColor: '#F5D547',
+          backgroundColor: '#f2542d',
           borderRadius: 6
         }
       ]
@@ -164,7 +168,7 @@
       plugins: { legend: { display: false } },
       scales: {
         x: { grid: { display: false } },
-        y: { grid: { color: '#E5E7EB' }, beginAtZero: true }
+        y: { grid: { color: '#e4e8f1' }, beginAtZero: true }
       }
     }
   };
@@ -176,7 +180,7 @@
         {
           label: 'Valore',
           data: reportValorePerProdotto.map((x) => x.valore),
-          backgroundColor: '#F5D547',
+          backgroundColor: '#f2542d',
           borderRadius: 6
         }
       ]
@@ -185,13 +189,34 @@
       indexAxis: 'y' as const,
       plugins: { legend: { display: false } },
       scales: {
-        x: { grid: { color: '#E5E7EB' }, beginAtZero: true },
+        x: { grid: { color: '#e4e8f1' }, beginAtZero: true },
         y: { grid: { display: false } }
       }
     }
   };
 
   onMount(loadData);
+
+  function apriMovimento(tipo: MovementTipo, prodottoId = '') {
+    movimentoTipo = tipo;
+    movimentoProdotto = prodottoId;
+    movimentoQuantita = '';
+    movimentoCausale = '';
+    movimentoLottoDogana = '';
+    movimentoPrezzo = '';
+    movimentoFornitore = '';
+    movimentoDocumento = '';
+    movimentoErrore = '';
+    modalOpen = true;
+  }
+
+  $: azione = $page.url.searchParams.get('azione');
+  $: if (azione === 'carico' || azione === 'scarico') {
+    apriMovimento(azione);
+    goto('/magazzino', { replaceState: true, noScroll: true, keepFocus: true });
+  }
+
+  $: giacenzaScelta = inventory.find((i) => i.prodotto === movimentoProdotto)?.giacenza ?? 0;
 
   async function loadData() {
     try {
@@ -229,6 +254,7 @@
     if (!movimentoProdotto || isNaN(qty)) return;
     if (movimentoTipo === 'rettifica' ? qty < 0 : qty <= 0) return;
     movimentoSaving = true;
+    movimentoErrore = '';
     try {
       const uid = (pb.authStore.model as { id?: string } | null)?.id;
       let mov: { id: string };
@@ -319,8 +345,9 @@
       movimentoCausale = '';
       movimentoLottoDogana = '';
       movimentoNote = '';
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      movimentoErrore = e?.message ?? 'Movimento non salvato. Riprova.';
     } finally {
       movimentoSaving = false;
     }
@@ -346,9 +373,6 @@
     }
   }
 
-  function formatEuro(n: number): string {
-    return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n);
-  }
 
   function userLabel(u: { nome?: string; cognome?: string; email?: string } | undefined): string {
     if (!u) return '—';
@@ -367,183 +391,95 @@
   <title>Magazzino | ERP Spirito Alchemico</title>
 </svelte:head>
 
-<div class="space-y-5 fade-in">
-  <PageHeader
-    titolo="Magazzino"
-    sottotitolo="Giacenza per prodotto. I carichi da ora hanno lotto interno L001… e, se lo inserisci, lotto dogana."
-  />
+<div class="space-y-4">
+  <PageHeader titolo="Magazzino" sottotitolo="Le bottiglie disponibili. Gli ordini confermati le scalano da soli.">
+    <Button variant="secondary" onclick={() => apriMovimento('carico')}>
+      <ArrowDownToLine class="h-4 w-4" /> Carica merce
+    </Button>
+    <Button variant="ghost" onclick={() => apriMovimento('scarico')}>
+      <ArrowUpFromLine class="h-4 w-4" /> Scarica
+    </Button>
+    <MagazzinoSupplierPanel {products} onApplied={loadData} />
+  </PageHeader>
 
   {#if loading}
     <Spinner />
   {:else}
-    <section class="page-grid">
-      <div class="rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 lg:p-6">
-        <p class="text-xs font-medium uppercase tracking-wide text-[#6B7280]">Valore Totale Magazzino</p>
-        <p class="mt-2 text-3xl lg:text-4xl font-bold text-[#F5D547]">{formatEuro(valoreTotale)}</p>
-      </div>
-      <div class="rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 lg:p-6 flex items-start justify-between gap-4">
-        <div>
-          <p class="text-xs font-medium uppercase tracking-wide text-[#6B7280]">Sotto scorta (giacenza ≤ 6)</p>
-          <p class="mt-2 text-3xl lg:text-4xl font-bold text-rose-600">{sottoScortaNum}</p>
-        </div>
-        <div class="h-11 w-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-          <AlertTriangle class="h-5 w-5" />
-        </div>
-      </div>
-      <div class="rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-5 lg:p-6">
-        <p class="text-xs font-medium uppercase tracking-wide text-[#6B7280]">Movimenti Oggi</p>
-        <p class="mt-2 text-3xl lg:text-4xl font-bold text-[#1A1A1A]">{movimentiOggi}</p>
+    <section class="page-grid !grid-cols-2 lg:!grid-cols-3">
+      <KpiCard label="Valore a listino" valore={formatEuro(valoreTotale)} icon={Package} />
+      <KpiCard tone="orange" label="Sotto scorta" valore={String(sottoScortaNum)} trendLabel="6 pezzi o meno" icon={AlertTriangle} />
+      <div class="col-span-2 lg:col-span-1">
+        <KpiCard label="Movimenti di oggi" valore={String(movimentiOggi)} icon={ArrowLeftRight} />
       </div>
     </section>
 
-    <div class="chip-row">
-      {#each ['giacenze', 'movimenti', 'report'] as tabId}
-        <button
-          type="button"
-          class="chip {activeTab === tabId ? 'chip-active' : ''}"
-          onclick={() => (activeTab = tabId as TabId)}
-        >
-          {tabId === 'giacenze' ? 'Giacenze' : tabId === 'movimenti' ? 'Movimenti' : 'Report'}
-        </button>
+    <div class="segmented">
+      {#each [['giacenze', 'Scorte'], ['movimenti', 'Movimenti'], ['report', 'Grafici']] as [tabId, label]}
+        <button type="button" class="segment {activeTab === tabId ? 'segment-active' : ''}" onclick={() => (activeTab = tabId as TabId)}>{label}</button>
       {/each}
     </div>
 
     <!-- Tab Giacenze -->
     {#if activeTab === 'giacenze'}
-      <Card>
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
-          <div class="flex flex-wrap items-center gap-2 w-full">
-            <div class="relative w-full sm:w-64">
-              <Search class="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]" />
-              <input
-                type="search"
-                bind:value={filterProdotto}
-                placeholder="Cerca prodotto..."
-                class="field w-full pl-11"
-              />
-            </div>
-            <select
-              bind:value={filterUbicazione}
-              class="field w-full sm:w-auto"
-            >
-              <option value="">Tutte le ubicazioni</option>
-              {#each ubicazioni as u}
-                <option value={u}>{u}</option>
-              {/each}
-            </select>
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" bind:checked={soloSottoScorta} class="rounded border-black/20 text-[#F5D547]" />
-              <span class="text-sm text-[#1A1A1A]">Solo giacenza ≤ 6</span>
-            </label>
-          </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative min-w-0 flex-1 sm:max-w-xs">
+          <Search class="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle" />
+          <input type="search" bind:value={filterProdotto} placeholder="Cerca bottiglia" class="field !pl-11" />
         </div>
-        <!-- Mobile -->
-        <ul class="hidden divide-y divide-black/5 -mx-1">
-          {#each filteredGiacenze as inv (inv.id)}
-            {@const riserva = draftReservations.get(inv.prodotto) ?? 0}
-            {@const sottoScorta = isSottoScortaGiacenza(inv.giacenza)}
-            <li class="py-3 px-1 flex items-center gap-3">
+        {#if ubicazioni.length > 1}
+          <select bind:value={filterUbicazione} class="field !w-auto" aria-label="Ubicazione">
+            <option value="">Ovunque</option>
+            {#each ubicazioni as u}<option value={u}>{u}</option>{/each}
+          </select>
+        {/if}
+        <button type="button" class="chip {soloSottoScorta ? 'chip-active' : ''}" aria-pressed={soloSottoScorta} onclick={() => (soloSottoScorta = !soloSottoScorta)}>Da riordinare</button>
+      </div>
+
+      <ul class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {#each filteredGiacenze as inv (inv.id)}
+          {@const riserva = draftReservations.get(inv.prodotto) ?? 0}
+          {@const sottoScorta = isSottoScortaGiacenza(inv.giacenza)}
+          <li class="card p-4">
+            <div class="flex items-center gap-3">
               {#if inv.expand?.prodotto && getImageUrl(inv.expand.prodotto)}
-                <img src={getImageUrl(inv.expand.prodotto)} alt="" class="h-12 w-12 rounded-xl object-cover shrink-0" />
+                <img src={getImageUrl(inv.expand.prodotto)} alt="" class="h-14 w-14 shrink-0 rounded-2xl object-cover" />
               {:else}
-                <div class="h-12 w-12 rounded-xl bg-[#F3F4F6] grid place-items-center shrink-0"><ImageOff class="h-5 w-5 text-[#9CA3AF]" /></div>
+                <span class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-wash"><Package class="h-6 w-6 text-navy" /></span>
               {/if}
               <div class="min-w-0 flex-1">
-                <p class="font-medium truncate">{inv.expand?.prodotto?.nome ?? '—'}</p>
-                <p class="text-xs text-[#6B7280] truncate">
-                  {inv.expand?.prodotto?.sku ?? '—'}{#if inv.ubicazione} · {inv.ubicazione}{/if}{#if inv.data_scadenza} · scad. {formatDate(inv.data_scadenza)}{/if}
+                <p class="truncate font-medium">{inv.expand?.prodotto?.nome ?? '—'}</p>
+                <p class="truncate text-[13px] font-semibold text-subtle">
+                  {inv.expand?.prodotto?.sku ?? '—'}{#if inv.ubicazione} · {inv.ubicazione}{/if}{#if inv.lotto} · lotto {inv.lotto}{/if}{#if inv.data_scadenza} · scad. {formatDate(inv.data_scadenza)}{/if}
                 </p>
-                {#if riserva > 0}<p class="text-xs text-amber-800">Riserva bozze: {riserva}</p>{/if}
               </div>
-              <div class="text-right shrink-0">
-                <p class="text-xl font-bold leading-none {sottoScorta ? 'text-rose-600' : ''}">{inv.giacenza ?? 0}</p>
-                {#if sottoScorta}<span class="text-[10px] font-medium text-rose-700">Sotto scorta</span>{/if}
-              </div>
-            </li>
-          {/each}
-        </ul>
-        <div class="table-scroll">
-          <table class="w-full">
-            <thead>
-              <tr class="border-b border-black/5">
-                <th class="pin px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Prodotto</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">SKU</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Giacenza</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase" title="Ordini in bozza">Riserva bozze</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase" title="Giacenza − impegni bozza">Previsione</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Minima</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Lotto int.</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Lotto dogana</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Scadenza</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Ubicazione</th>
-                <th class="px-4 py-3 text-left text-xs font-medium text-[#6B7280] uppercase">Stato</th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each filteredGiacenze as inv (inv.id)}
-                {@const riserva = draftReservations.get(inv.prodotto) ?? 0}
-                {@const previsione = Math.max(0, (inv.giacenza ?? 0) - riserva)}
-                {@const sottoScorta = isSottoScortaGiacenza(inv.giacenza)}
-                <tr class="border-b border-black/5 last:border-0 hover:bg-[#FFFDE7] {sottoScorta ? 'bg-[#FEE2E2]' : ''}">
-                  <td class="pin px-4 py-3">
-                    <div class="flex items-center gap-3">
-                      {#if inv.expand?.prodotto && getImageUrl(inv.expand.prodotto)}
-                        <img
-                          src={getImageUrl(inv.expand.prodotto)}
-                          alt=""
-                          class="h-12 w-12 rounded-xl object-cover"
-                        />
-                      {:else}
-                        <div class="h-12 w-12 rounded-xl bg-[#E5E7EB] flex items-center justify-center">
-                          <ImageOff class="h-5 w-5 text-[#9CA3AF]" />
-                        </div>
-                      {/if}
-                      <span class="font-medium text-[#1A1A1A]">
-                        {inv.expand?.prodotto?.nome ?? '—'}
-                      </span>
-                    </div>
-                  </td>
-                  <td class="px-4 py-3 text-sm text-[#6B7280]">{inv.expand?.prodotto?.sku ?? '—'}</td>
-                  <td class="px-4 py-3">
-                    <span class="text-lg font-bold text-[#1A1A1A]">{inv.giacenza ?? 0}</span>
-                  </td>
-                  <td class="px-4 py-3 text-sm text-amber-800 font-medium">
-                    {riserva > 0 ? riserva : '—'}
-                  </td>
-                  <td class="px-4 py-3 text-sm text-[#6B7280]">
-                    <span class="font-medium text-[#1A1A1A]">{previsione}</span>
-                    {#if riserva > 0}
-                      <span class="block text-[10px] text-[#9CA3AF]">dopo bozze</span>
-                    {/if}
-                  </td>
-                  <td class="px-4 py-3 text-sm text-[#6B7280]">{inv.giacenza_minima ?? 0}</td>
-                  <td class="px-4 py-3 text-sm text-[#6B7280]">{inv.lotto ?? '—'}</td>
-                  <td class="px-4 py-3 text-sm text-[#6B7280]">{inv.lotto_dogana ?? '—'}</td>
-                  <td class="px-4 py-3 text-sm text-[#6B7280]">{formatDate(inv.data_scadenza)}</td>
-                  <td class="px-4 py-3 text-sm text-[#6B7280]">{inv.ubicazione ?? '—'}</td>
-                  <td class="px-4 py-3">
-                    {#if sottoScorta}
-                      <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium bg-rose-100 text-rose-800">
-                        Sotto Scorta
-                      </span>
-                    {/if}
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </table>
-        </div>
-        {#if filteredGiacenze.length === 0}
-          <EmptyState icon={Package} titolo="Nessuna giacenza" testo="Nessun prodotto corrisponde ai filtri." />
-        {/if}
-      </Card>
+              <p class="shrink-0 text-3xl font-normal leading-none {sottoScorta ? 'text-accent-strong' : ''}">{inv.giacenza ?? 0}</p>
+            </div>
+            {#if sottoScorta || riserva > 0}
+              <p class="mt-2 flex flex-wrap gap-1.5 text-xs font-medium">
+                {#if sottoScorta}<span class="rounded-full bg-accent-soft px-2 py-0.5 text-accent-strong">Da riordinare</span>{/if}
+                {#if riserva > 0}<span class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">{riserva} in ordini non ancora confermati</span>{/if}
+              </p>
+            {/if}
+            <div class="mt-3 grid grid-cols-3 gap-2">
+              <button type="button" class="min-h-11 rounded-full bg-navy text-sm font-medium text-white" onclick={() => apriMovimento('carico', inv.prodotto)}>Carica</button>
+              <button type="button" class="min-h-11 rounded-full bg-wash text-sm font-medium" onclick={() => apriMovimento('scarico', inv.prodotto)}>Scarica</button>
+              <button type="button" class="min-h-11 rounded-full bg-wash text-sm font-medium" onclick={() => apriMovimento('rettifica', inv.prodotto)}>Conta</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+      {#if filteredGiacenze.length === 0}
+        <Card>
+          <EmptyState icon={Package} titolo="Nessuna bottiglia" testo="Carica la merce arrivata con il tasto «Carica merce»." />
+        </Card>
+      {/if}
       <Card className="!p-0 overflow-hidden">
         <div class="px-5 pt-5 lg:px-6">
           <h2 class="text-lg font-semibold">Prezzo per lotto</h2>
-          <p class="mt-1 mb-4 text-sm text-[#3e4654]">Ogni carico tiene il costo di quella fattura. I pezzi escono dai lotti più vecchi.</p>
+          <p class="mt-1 mb-4 text-sm text-muted">Ogni carico tiene il costo di quella fattura. I pezzi escono dai lotti più vecchi.</p>
         </div>
         {#if lotti.length === 0}
-          <p class="px-6 pb-8 text-sm text-[#3e4654]">Nessun lotto con prezzo. I carichi precedenti restano solo come giacenza.</p>
+          <p class="px-6 pb-8 text-sm text-muted">Nessun lotto con prezzo. I carichi precedenti restano solo come giacenza.</p>
         {:else}
           <div class="table-scroll">
             <table class="w-full text-sm">
@@ -562,7 +498,7 @@
                     <td class="px-6 py-3 font-medium">{lotto.lotto_interno || '—'}</td>
                     <td class="px-3 py-3">{lotto.expand?.prodotto?.nome ?? '—'}</td>
                     <td class="px-3 py-3 text-right tabular-nums">{lotto.quantita ?? 0}</td>
-                    <td class="px-3 py-3 text-right tabular-nums">{lotto.prezzo_unitario != null ? formatEuro(Number(lotto.prezzo_unitario)) : '—'}</td>
+                    <td class="px-3 py-3 text-right tabular-nums">{Number(lotto.prezzo_unitario) ? formatEuro(Number(lotto.prezzo_unitario)) : '—'}</td>
                     <td class="px-6 py-3">{[lotto.numero_documento, lotto.fornitore].filter(Boolean).join(' · ') || '—'}</td>
                   </tr>
                 {/each}
@@ -577,7 +513,7 @@
     {#if activeTab === 'movimenti'}
       <Card>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-4">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="grid w-full grid-cols-2 gap-2 lg:flex lg:flex-wrap">
             <select
               bind:value={filterMovTipo}
               class="field w-auto"
@@ -599,23 +535,11 @@
             <input type="date" bind:value={filterMovFrom} class="field w-auto" />
             <input type="date" bind:value={filterMovTo} class="field w-auto" />
           </div>
-          <div class="flex flex-wrap items-center gap-2 justify-end">
-            <MagazzinoSupplierPanel {products} onApplied={loadData} />
-            <Button
-              variant="primary"
-              size="sm"
-              className="rounded-2xl !bg-[#1A1A1A]"
-              onclick={() => (modalOpen = true)}
-            >
-              <Plus class="h-4 w-4" />
-              Nuovo Movimento
-            </Button>
-          </div>
         </div>
         <div class="space-y-1">
           {#each filteredMovimenti.slice(0, 50) as m (m.id)}
             <div
-              class="flex items-center gap-4 p-3 rounded-2xl hover:bg-[#FFFDE7] transition-colors {MOVIMENTO_COLORS[
+              class="flex items-center gap-4 p-3 rounded-2xl hover:bg-wash transition-colors {MOVIMENTO_COLORS[
                 m.tipo as MovementTipo
               ]} bg-opacity-30"
             >
@@ -628,17 +552,17 @@
                 <svelte:component this={MovimentoIcon({ tipo: m.tipo as MovementTipo })} class="h-4 w-4" />
               </div>
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-medium text-[#1A1A1A]">
+                <p class="text-sm font-medium text-ink">
                   {MOVIMENTO_LABELS[m.tipo as MovementTipo]} · {m.expand?.prodotto?.nome ?? '—'} · {m.quantita} pz
                 </p>
-                <p class="text-xs text-[#6B7280]">
+                <p class="text-xs text-muted">
                   {m.causale ?? '—'}
                   {#if m.lotto_interno} · {m.lotto_interno}{/if}
                   {#if m.lotto_dogana} · dogana {m.lotto_dogana}{/if}
                   · {userLabel(m.expand?.utente)}
                 </p>
               </div>
-              <span class="text-xs text-[#6B7280] flex-shrink-0">{formatDate(m.data_movimento)}</span>
+              <span class="text-xs text-muted flex-shrink-0">{formatDate(m.data_movimento)}</span>
             </div>
           {/each}
         </div>
@@ -652,25 +576,25 @@
     {#if activeTab === 'report'}
       <div class="page-grid">
         <Card>
-          <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Prodotti in esaurimento (giacenza ≤ 6)</h2>
+          <h2 class="text-sm font-medium text-ink mb-4">Prodotti in esaurimento (giacenza ≤ 6)</h2>
           <div class="space-y-2">
             {#each sottoScortaList.slice(0, 10) as inv}
               <div class="flex justify-between items-center py-2 border-b border-black/5 last:border-0">
-                <span class="text-sm font-medium text-[#1A1A1A]">{inv.expand?.prodotto?.nome ?? '—'}</span>
-                <span class="text-sm text-rose-600 font-bold">
+                <span class="text-sm font-medium text-ink">{inv.expand?.prodotto?.nome ?? '—'}</span>
+                <span class="text-sm text-accent-strong font-medium">
                   {inv.giacenza ?? 0} pz
-                  <span class="text-xs font-normal text-[#6B7280] ml-1">(min. anagrafica {inv.giacenza_minima ?? 0})</span>
+                  <span class="text-xs font-normal text-muted ml-1">(min. anagrafica {inv.giacenza_minima ?? 0})</span>
                 </span>
               </div>
             {/each}
           </div>
           {#if sottoScortaList.length === 0}
-            <p class="py-8 text-center text-sm text-[#6B7280]">Nessun prodotto con giacenza ≤ 6</p>
+            <p class="py-8 text-center text-sm text-muted">Nessun prodotto con giacenza ≤ 6</p>
           {/if}
         </Card>
         <Card className="lg:col-span-2">
           <div class="flex items-center justify-between mb-4">
-            <h2 class="text-sm font-medium text-[#1A1A1A]">Movimenti del periodo</h2>
+            <h2 class="text-sm font-medium text-ink">Movimenti del periodo</h2>
             <select
               bind:value={reportPeriod}
               class="field w-auto"
@@ -685,7 +609,7 @@
           </div>
         </Card>
         <Card className="lg:col-span-3">
-          <h2 class="text-sm font-medium text-[#1A1A1A] mb-4">Valore magazzino per prodotto (top 10)</h2>
+          <h2 class="text-sm font-medium text-ink mb-4">Valore magazzino per prodotto (top 10)</h2>
           <div class="h-64">
             <BarChart config={horizontalBarConfig} />
           </div>
@@ -695,121 +619,69 @@
   {/if}
 </div>
 
-<!-- Modal Nuovo Movimento -->
-<Modal open={modalOpen} title="Nuovo Movimento" size="lg" on:close={() => (modalOpen = false)}>
-  <form onsubmit={(e) => { e.preventDefault(); saveMovimento(); }} class="space-y-5">
-    <div>
-      <label for="tipo" class="block text-sm font-medium text-[#1A1A1A] mb-2">Tipo</label>
-      <div class="flex gap-2">
-        <button
-          type="button"
-          class="rounded-full px-4 py-2 text-sm font-medium transition-all {movimentoTipo === 'carico'
-            ? 'bg-green-100 text-green-800'
-            : 'bg-[#E5E7EB] text-[#6B7280]'}"
-          onclick={() => (movimentoTipo = 'carico')}
-        >
-          Carico
-        </button>
-        <button
-          type="button"
-          class="rounded-full px-4 py-2 text-sm font-medium transition-all {movimentoTipo === 'scarico'
-            ? 'bg-rose-100 text-rose-800'
-            : 'bg-[#E5E7EB] text-[#6B7280]'}"
-          onclick={() => (movimentoTipo = 'scarico')}
-        >
-          Scarico
-        </button>
-        <button
-          type="button"
-          class="rounded-full px-4 py-2 text-sm font-medium transition-all {movimentoTipo === 'rettifica'
-            ? 'bg-amber-100 text-amber-800'
-            : 'bg-[#E5E7EB] text-[#6B7280]'}"
-          onclick={() => (movimentoTipo = 'rettifica')}
-        >
-          Rettifica
-        </button>
-      </div>
+<!-- Carico, scarico, conta -->
+<Modal
+  open={modalOpen}
+  title={movimentoTipo === 'carico' ? 'Carica merce' : movimentoTipo === 'scarico' ? 'Scarica merce' : 'Conta le bottiglie'}
+  size="lg"
+  on:close={() => (modalOpen = false)}
+>
+  <form onsubmit={(e) => { e.preventDefault(); saveMovimento(); }} class="space-y-4">
+    <div class="segmented" role="group" aria-label="Tipo di movimento">
+      {#each [['carico', 'Arrivata'], ['scarico', 'Uscita'], ['rettifica', 'Conta']] as [id, label]}
+        <button type="button" class="segment {movimentoTipo === id ? 'segment-active' : ''}" onclick={() => (movimentoTipo = id as MovementTipo)}>{label}</button>
+      {/each}
     </div>
-    <div>
-      <label for="prodotto" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Prodotto</label>
-      <select
-        id="prodotto"
-        bind:value={movimentoProdotto}
-        required
-        class="field w-full"
-      >
-        <option value="">Seleziona prodotto</option>
+    <label class="block">
+      <span class="mb-1 block text-[13px] font-medium">Quale bottiglia</span>
+      <select bind:value={movimentoProdotto} required class="field">
+        <option value="">Scegli…</option>
         {#each products.filter((p) => p.attivo) as p}
           <option value={p.id}>{p.nome} ({p.sku})</option>
         {/each}
       </select>
-    </div>
-    <div>
-      <label for="quantita" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">
-        {movimentoTipo === 'rettifica' ? 'Giacenza contata (pezzi)' : 'Quantità'}
-      </label>
-      <input
-        id="quantita"
-        type="number"
-        min={movimentoTipo === 'rettifica' ? 0 : 1}
-        bind:value={movimentoQuantita}
-        required
-        class="field w-full"
-      />
-      {#if movimentoTipo === 'rettifica'}
-        <p class="mt-1 text-xs text-[#6B7280]">
-          Inserisci quanti pezzi hai contato a scaffale: il sistema calcola la differenza e la registra.
-        </p>
+    </label>
+    <label class="block">
+      <span class="mb-1 block text-[13px] font-medium">
+        {movimentoTipo === 'rettifica' ? 'Quante ne hai contate' : movimentoTipo === 'carico' ? 'Quante ne sono arrivate' : 'Quante ne escono'}
+      </span>
+      <input type="number" inputmode="numeric" min={movimentoTipo === 'rettifica' ? 0 : 1} bind:value={movimentoQuantita} required class="field !text-2xl !font-medium" />
+      {#if movimentoProdotto}
+        <span class="mt-1 block text-[13px] font-semibold text-subtle">Ora in magazzino: {giacenzaScelta}</span>
       {/if}
-    </div>
-    <div>
-      <label for="causale" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Causale</label>
-      <input
-        id="causale"
-        type="text"
-        bind:value={movimentoCausale}
-        placeholder="Es. Carico merce, Scarico ordine..."
-        class="field w-full"
-      />
-    </div>
+    </label>
+    <label class="block">
+      <span class="mb-1 block text-[13px] font-medium">Motivo <span class="font-semibold text-subtle">(facoltativo)</span></span>
+      <input type="text" bind:value={movimentoCausale} placeholder={movimentoTipo === 'scarico' ? 'Es. omaggio, rottura, campioni' : 'Es. produzione di dicembre'} class="field" />
+    </label>
     {#if movimentoTipo === 'carico'}
-      <div>
-        <label for="lotto_dogana" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">
-          Lotto dogana (opzionale)
-        </label>
-        <input
-          id="lotto_dogana"
-          type="text"
-          bind:value={movimentoLottoDogana}
-          placeholder="Numero lotto in bolla/dogana"
-          class="field w-full"
-        />
-        <p class="mt-1 text-xs text-[#6B7280]">
-          Il lotto interno (L001, L002, …) viene assegnato in automatico. Il prezzo è quello di questa fattura, non il listino.
-        </p>
-      </div>
-      <div class="grid gap-3 sm:grid-cols-3">
-        <div>
-          <label for="prezzo_lotto" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Prezzo bottiglia (€)</label>
-          <input id="prezzo_lotto" inputmode="decimal" bind:value={movimentoPrezzo} placeholder="es. 4,80" class="field w-full" />
+      <details class="rounded-[18px] border border-line bg-wash p-3">
+        <summary class="cursor-pointer text-sm font-medium">Costo, fattura e lotto dogana (facoltativi)</summary>
+        <div class="mt-3 grid gap-3 sm:grid-cols-2">
+          <label class="block">
+            <span class="mb-1 block text-xs font-medium text-subtle">Costo a bottiglia €</span>
+            <input inputmode="decimal" bind:value={movimentoPrezzo} placeholder="es. 4,80" class="field" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-xs font-medium text-subtle">Fornitore</span>
+            <input bind:value={movimentoFornitore} class="field" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-xs font-medium text-subtle">Numero fattura</span>
+            <input bind:value={movimentoDocumento} class="field" />
+          </label>
+          <label class="block">
+            <span class="mb-1 block text-xs font-medium text-subtle">Lotto dogana</span>
+            <input bind:value={movimentoLottoDogana} class="field" />
+          </label>
         </div>
-        <div>
-          <label for="fornitore_lotto" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">Fornitore</label>
-          <input id="fornitore_lotto" bind:value={movimentoFornitore} class="field w-full" />
-        </div>
-        <div>
-          <label for="doc_lotto" class="block text-sm font-medium text-[#1A1A1A] mb-1.5">N. fattura</label>
-          <input id="doc_lotto" bind:value={movimentoDocumento} class="field w-full" />
-        </div>
-      </div>
+        <p class="mt-2 text-xs font-semibold text-subtle">Il lotto interno (L001, L002…) si assegna da solo.</p>
+      </details>
     {/if}
-    <div class="flex justify-end gap-3">
-      <Button type="button" variant="ghost" onclick={() => (modalOpen = false)}>
-        Annulla
-      </Button>
-      <Button type="submit" variant="primary" disabled={movimentoSaving}>
-        {movimentoSaving ? 'Salvataggio...' : 'Salva'}
-      </Button>
+    {#if movimentoErrore}<p class="text-sm font-medium text-accent-strong" role="alert">{movimentoErrore}</p>{/if}
+    <div class="grid grid-cols-2 gap-2">
+      <Button type="button" variant="ghost" onclick={() => (modalOpen = false)}>Annulla</Button>
+      <Button type="submit" variant="primary" disabled={movimentoSaving}>{movimentoSaving ? 'Salvo…' : 'Salva'}</Button>
     </div>
   </form>
 </Modal>

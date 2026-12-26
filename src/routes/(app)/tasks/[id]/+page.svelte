@@ -254,26 +254,26 @@
   <title>{task?.titolo ?? 'Task'} | ERP</title>
 </svelte:head>
 
-<div class="max-w-6xl mx-auto space-y-5 fade-in">
+<div class="max-w-6xl mx-auto space-y-5">
   <div class="flex items-start gap-3">
     <button
       type="button"
-      class="h-11 w-11 grid place-items-center rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
+      class="h-11 w-11 hidden place-items-center lg:grid rounded-2xl bg-white/80 border border-black/[0.06] hover:bg-white shrink-0"
       onclick={() => goto('/tasks')}
       aria-label="Torna alle task"
     >
       <ArrowLeft class="h-5 w-5" />
     </button>
     <div class="flex-1 min-w-0">
-      <h1 class="text-xl sm:text-3xl font-bold tracking-tight break-words">
+      <h1 class="text-xl sm:text-3xl font-normal tracking-tight break-words">
         {task?.titolo ?? 'Task'}
       </h1>
       {#if task?.parent}
-        <p class="text-sm text-[#6B7280] mt-1">
+        <p class="text-sm text-muted mt-1">
           Sotto-task ·
           <button
             type="button"
-            class="text-[#B8860B] font-medium underline underline-offset-2"
+            class="text-accent-strong font-medium underline underline-offset-2"
             onclick={() => goto(`/tasks/${task.parent}`)}
           >
             Apri task principale
@@ -293,10 +293,10 @@
   {:else if loading}
     <Spinner />
   {:else if !task}
-    <Card><p class="text-sm text-[#6B7280]">Task non trovata.</p></Card>
+    <Card><p class="text-sm text-muted">Task non trovata.</p></Card>
   {:else}
     {#if error}
-      <p class="text-sm text-rose-600">{error}</p>
+      <p class="text-sm text-accent-strong">{error}</p>
     {/if}
     {#if usersLoadError}
       <p class="text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">{usersLoadError}</p>
@@ -309,7 +309,7 @@
           <div class="space-y-4">
             <Input id="task-titolo" label="Titolo" bind:value={titolo} />
             <div>
-              <label class="block text-xs font-medium text-[#6B7280] mb-1" for="desc">Descrizione</label>
+              <label class="block text-xs font-medium text-muted mb-1" for="desc">Descrizione</label>
               <textarea
                 id="desc"
                 rows="8"
@@ -320,7 +320,7 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-medium text-[#6B7280] mb-1" for="stato">Stato</label>
+                <label class="block text-xs font-medium text-muted mb-1" for="stato">Stato</label>
                 <select
                   id="stato"
                   class="field w-full"
@@ -332,7 +332,7 @@
                 </select>
               </div>
               <div>
-                <label class="block text-xs font-medium text-[#6B7280] mb-1" for="pri">Priorità</label>
+                <label class="block text-xs font-medium text-muted mb-1" for="pri">Priorità</label>
                 <select
                   id="pri"
                   class="field w-full"
@@ -345,7 +345,7 @@
               </div>
             </div>
             <div>
-              <label class="flex items-center gap-2 text-xs font-medium text-[#6B7280] mb-1" for="ass">
+              <label class="flex items-center gap-2 text-xs font-medium text-muted mb-1" for="ass">
                 <Users class="h-3.5 w-3.5" /> Assegnatario
               </label>
               <select
@@ -382,10 +382,10 @@
 
       <!-- Colonna destra: sotto-task + allegati -->
       <div class="space-y-4 min-w-0">
-        <Card className="!p-0 overflow-hidden border-[#F5D547]/30">
-          <div class="px-4 py-3 bg-gradient-to-r from-[#FFF9E6] to-white border-b border-black/5 flex items-center justify-between gap-2 flex-wrap">
-            <h2 class="text-sm font-semibold text-[#1A1A1A] flex items-center gap-2">
-              <ListTodo class="h-4 w-4 text-[#B8860B]" />
+        <Card className="!p-0 overflow-hidden border-accent/30">
+          <div class="px-4 py-3 bg-gradient-to-r from-accent-soft to-white border-b border-black/5 flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-sm font-semibold text-ink flex items-center gap-2">
+              <ListTodo class="h-4 w-4 text-accent-strong" />
               Sotto-task
             </h2>
             <Button variant="secondary" size="sm" onclick={addSubtask} disabled={saving}>
@@ -397,10 +397,10 @@
               <li>
                 <button
                   type="button"
-                  class="w-full text-left px-4 py-3 text-sm hover:bg-[#FFFBF0] transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 min-h-[52px]"
+                  class="w-full text-left px-4 py-3 text-sm hover:bg-wash transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-3 min-h-[52px]"
                   onclick={() => goto(`/tasks/${s.id}`)}
                 >
-                  <span class="font-medium text-[#1A1A1A] line-clamp-2">{s.titolo}</span>
+                  <span class="font-medium text-ink line-clamp-2">{s.titolo}</span>
                   <span class="flex flex-wrap items-center gap-2 flex-shrink-0">
                     <span
                       class="text-[10px] px-2 py-0.5 rounded-full {TASK_PRIORITA_BADGE[
@@ -409,39 +409,39 @@
                     >
                       {TASK_PRIORITA_LABELS[s.priorita as AdminTaskPriorita]}
                     </span>
-                    <span class="text-xs text-[#6B7280]">{TASK_STATO_LABELS[s.stato as AdminTaskStato]}</span>
+                    <span class="text-xs text-muted">{TASK_STATO_LABELS[s.stato as AdminTaskStato]}</span>
                     {#if subtaskAssigneeLabel(s)}
-                      <span class="text-[10px] text-[#9CA3AF] truncate max-w-[120px]">{subtaskAssigneeLabel(s)}</span>
+                      <span class="text-[10px] text-subtle truncate max-w-[120px]">{subtaskAssigneeLabel(s)}</span>
                     {/if}
                   </span>
                 </button>
               </li>
             {:else}
-              <li class="px-4 py-8 text-sm text-[#6B7280] text-center">Nessun sotto-task. Aggiungine uno per suddividere il lavoro.</li>
+              <li class="px-4 py-8 text-sm text-muted text-center">Nessun sotto-task. Aggiungine uno per suddividere il lavoro.</li>
             {/each}
           </ul>
         </Card>
 
         <Card>
-          <h2 class="text-sm font-semibold text-[#1A1A1A] mb-3 flex items-center gap-2">
+          <h2 class="text-sm font-semibold text-ink mb-3 flex items-center gap-2">
             <Paperclip class="h-4 w-4" /> Allegati
           </h2>
           <div class="flex flex-wrap gap-2 mb-4">
             {#each attachments as a}
               <div
-                class="flex items-center gap-2 rounded-xl bg-[#F3F4F6] px-3 py-2 text-sm max-w-full"
+                class="flex items-center gap-2 rounded-xl bg-wash px-3 py-2 text-sm max-w-full"
               >
                 <a
                   href={attachmentUrl(a)}
                   target="_blank"
                   rel="noreferrer"
-                  class="text-[#1A1A1A] underline flex items-center gap-1 truncate min-w-0"
+                  class="text-ink underline flex items-center gap-1 truncate min-w-0"
                 >
                   Scarica <ExternalLink class="h-3 w-3 flex-shrink-0" />
                 </a>
                 <button
                   type="button"
-                  class="text-rose-600 p-1.5 min-w-[40px] min-h-[40px] flex items-center justify-center"
+                  class="text-accent-strong p-1.5 min-w-[40px] min-h-[40px] flex items-center justify-center"
                   onclick={() => removeAttachment(a.id)}
                   aria-label="Elimina allegato"
                 >
@@ -449,7 +449,7 @@
                 </button>
               </div>
             {:else}
-              <p class="text-sm text-[#6B7280] w-full">Nessun allegato.</p>
+              <p class="text-sm text-muted w-full">Nessun allegato.</p>
             {/each}
           </div>
           <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-end gap-3">
@@ -457,7 +457,7 @@
               <span class="sr-only">Scegli file</span>
               <input
                 type="file"
-                class="block w-full text-sm text-[#6B7280] file:mr-3 file:rounded-xl file:border-0 file:bg-[#FFF3CD] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[#1A1A1A]"
+                class="block w-full text-sm text-muted file:mr-3 file:rounded-xl file:border-0 file:bg-accent-soft file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink"
                 bind:files={fileInput}
               />
             </label>
@@ -468,7 +468,7 @@
         </Card>
 
         <div class="flex justify-end pt-2 pb-2">
-          <Button variant="ghost" size="sm" className="!text-rose-600" onclick={deleteTask}>
+          <Button variant="ghost" size="sm" className="!text-accent-strong" onclick={deleteTask}>
             <Trash2 class="h-4 w-4" /> Elimina task
           </Button>
         </div>
